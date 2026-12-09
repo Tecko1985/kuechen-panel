@@ -153,17 +153,22 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .g1 button{background:var(--soft);border-radius:11px;padding:9px 12px;font-weight:700;font-size:14px}
 .g1 button.flash{background:var(--on);color:#fff}
 .lk{color:var(--mut);flex:none;margin-top:2px}
-.egs{margin-top:14px;background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:12px 14px 12px}
-.egs h3{margin:0 2px 8px;font-size:15px;font-weight:800;display:flex;gap:8px;align-items:baseline}
+.egs{margin-top:14px;background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:12px 10px 10px}
+.egs h3{margin:0 4px 8px;font-size:15px;font-weight:800;display:flex;gap:8px;align-items:baseline}
 .egs h3 small{color:var(--mut);font-size:13px;font-weight:600}
-.eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px}
-.eg div{background:var(--soft);border-radius:12px;padding:6px 8px 7px;min-width:0;line-height:1.25}
+.eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:5px}
+.eg div{background:var(--soft);border-radius:12px;padding:6px 6px 7px 8px;min-width:0;line-height:1.25}
 .eg div.all{background:var(--ink);color:#fff}
 .eg span{display:block;font-size:13px;font-weight:700;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.eg small em{font-style:normal;font-weight:800;color:var(--ondk)}
-.eg div.all small em{color:#7be0a4}
+.eg u em{font-style:normal;font-size:11px;letter-spacing:-.02em;font-weight:800;color:var(--ondk)}
+.eg u em::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:3px;vertical-align:1px}
+.eg div.all u em{color:#7be0a4}
 .eg div.all span,.eg div.all small{color:rgba(255,255,255,.7)}
 .eg b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.eg u{display:flex;justify-content:space-between;align-items:baseline;gap:4px;text-decoration:none;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:1px}
+.eg div.all u{color:#fff}
+.egs h3 .base{margin-left:auto}
+.prices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .eg small{display:block;font-size:11.5px;letter-spacing:-.01em;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .proom{grid-column:1/-1;color:var(--mut);font-size:15px;font-weight:800;margin:10px 4px -2px}
 .proom:first-child{margin-top:0}
@@ -277,6 +282,7 @@ var DEF = {
   gen1: ['192.168.178.24'],
   names: {}, hidden: {}, locked: {}, groups: {}, pins: [],
   // Verbrauchsgruppen: Steckdose (MAC:Kanal) -> Gruppenname, '' = keine Gruppe
+  price: { ct: 29.94, base: 11.69 }, // Arbeitspreis brutto in Cent/kWh, Grundpreis brutto in Euro/Monat
   egVer: 2, // bei geänderter Vorbelegung erhöhen: ersetzt dann einmalig die gespeicherte Einteilung
   egNames: ['Fernseher', 'PC Michel', 'PC Arbeit', 'Drucker H3C', 'Drucker H2S', 'Autodarts', 'Wäsche'],
   egroup: {
@@ -819,15 +825,20 @@ function renderEnergy() {
   function cell(name, r, cls, list) {
     var w = wNow(list);
     return '<div' + (cls ? ' class="' + cls + '"' : '') + '><span>' + esc(name) + '</span><b>' + fmtE(r.a) + '</b>' +
-      '<small>' + (w >= 1 ? '<em>jetzt ' + fmtW(w) + '</em>' + (r.pv != null ? ' · ' : '') : '') + (r.pv != null ? 'Vorw. ' + (r.part ? '≥ ' : '') + fmtE(r.pv) : w >= 1 ? '' : '&nbsp;') + '</small></div>';
+      '<u>' + fmtEur(r.a) + (w >= 1 ? '<em title="läuft gerade">' + fmtW(w) + '</em>' : '') + '</u>' +
+      '<small>' + (r.pv != null ? 'Vorw. ' + (r.part ? '≥ ' : '') + fmtE(r.pv) : '&nbsp;') + '</small></div>';
   }
   var first = Math.min.apply(null, keys.map(function (k) { return en.p[k].since; }));
-  var h = '<h3>Verbrauch diese Woche' + (first > en.wk + 60000 ? ' <small>gezählt seit ' + WTAG[new Date(first).getDay()] + '</small>' : '') + '</h3><div class="eg">' +
+  var base = +(cfg.price || {}).base || 0;
+  var h = '<h3>Verbrauch diese Woche' + (first > en.wk + 60000 ? ' <small>gezählt seit ' + WTAG[new Date(first).getDay()] + '</small>' : '') +
+    (base ? '<small class="base">Grundpreis ' + fmtMoney(base * 12 / 52) + ' / Woche</small>' : '') + '</h3><div class="eg">' +
     cell('Gesamt', sum(keys), 'all', keys) +
     (cfg.egNames || []).map(function (g) { var ks = keys.filter(function (k) { return cfg.egroup[k] === g; }); return cell(g, sum(ks), '', ks); }).join('') + '</div>';
   if (box._h !== h) { box._h = h; box.innerHTML = h; }
   box.hidden = false;
 }
+function fmtMoney(e) { return e.toFixed(2).replace('.', ',') + ' €'; }
+function fmtEur(wh) { return fmtMoney(wh / 1000 * (+(cfg.price || {}).ct || 0) / 100); }
 function plugKey(d, ch) { return ((d.info && d.info.mac) || d.ip) + ':' + ch; }
 function defaultName(d, ch, multi) {
   if (d.chName[ch]) return d.chName[ch];
@@ -1446,6 +1457,10 @@ function openSettings() {
         (x.gen1 ? '<span></span>' : '<select data-eg="' + x.key + '"><option value="">keine Gruppe</option>' + (cfg.egNames || []).map(function (g) {
           return '<option' + (cfg.egroup[x.key] === g ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select>');
     }).join('') + '</div>' +
+    '<h3>Strompreis</h3>' +
+    '<p class="hint">Für die Kosten in der Verbrauchsleiste. Bruttopreise aus dem Stromvertrag.</p>' +
+    '<div class="prices"><div class="field"><label>Arbeitspreis (Cent pro kWh)</label><input type="text" inputmode="decimal" id="sPriceCt" value="' + esc(String((cfg.price || {}).ct || '').replace('.', ',')) + '"></div>' +
+    '<div class="field"><label>Grundpreis (Euro pro Monat)</label><input type="text" inputmode="decimal" id="sPriceBase" value="' + esc(String((cfg.price || {}).base || '').replace('.', ',')) + '"></div></div>' +
     '<h3>Verbrauchsgruppen</h3>' +
     '<p class="hint">Steckdosen einer Gruppe werden unten in der Steckdosen-Spalte zusammengezählt. Namen hier ändern, leerer Name = Gruppe löschen.</p>' +
     (cfg.egNames || []).map(function (g, i) { return '<div class="egedit"><input type="text" data-egn="' + i + '" value="' + esc(g) + '"><button class="btn" data-egdel="' + i + '">Löschen</button></div>'; }).join('') +
@@ -1491,6 +1506,15 @@ function openSettings() {
   }
   $$('[data-egn]', p).forEach(function (c) { c.onchange = function () { egRename(+c.getAttribute('data-egn'), c.value); }; });
   $$('[data-egdel]', p).forEach(function (c) { c.onclick = function () { egRename(+c.getAttribute('data-egdel'), ''); }; });
+  function priceIn(id, k) {
+    $(id).onchange = function (e) {
+      var v = parseFloat(e.target.value.replace(',', '.').replace(/[^0-9.]/g, ''));
+      cfg.price = cfg.price || {}; cfg.price[k] = isFinite(v) && v >= 0 ? v : 0;
+      e.target.value = String(cfg.price[k]).replace('.', ',');
+      save(); $('#egs')._h = null; renderEnergy();
+    };
+  }
+  priceIn('#sPriceCt', 'ct'); priceIn('#sPriceBase', 'base');
   $('#sEgAdd').onclick = function () {
     var v = $('#sEgNew').value.trim(); if (!v) return;
     if (cfg.egNames.indexOf(v) < 0) { cfg.egNames.push(v); save(); renderEnergy(); }
@@ -1518,7 +1542,7 @@ function openSettings() {
   };
   $('#sExport').onclick = function () {
     var t = $('#sJson'); t.hidden = false;
-    t.value = JSON.stringify({ hue: { ip: cfg.hue.ip }, shelly: cfg.shelly, gen1: cfg.gen1, names: cfg.names, hidden: cfg.hidden, locked: cfg.locked, groups: cfg.groups, pins: cfg.pins, egNames: cfg.egNames, egroup: cfg.egroup,
+    t.value = JSON.stringify({ hue: { ip: cfg.hue.ip }, shelly: cfg.shelly, gen1: cfg.gen1, names: cfg.names, hidden: cfg.hidden, locked: cfg.locked, groups: cfg.groups, pins: cfg.pins, egNames: cfg.egNames, egroup: cfg.egroup, price: cfg.price,
       spotify: { clientId: cfg.spotify.clientId, device: cfg.spotify.device } });
     t.select();
   };
@@ -1527,7 +1551,7 @@ function openSettings() {
     if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.placeholder = 'Exportierten Text hier einfügen und erneut auf „Importieren“ tippen.'; t.focus(); return; }
     try {
       var j = JSON.parse(t.value);
-      ['shelly', 'gen1', 'names', 'hidden', 'locked', 'groups', 'pins', 'egNames', 'egroup'].forEach(function (k) { if (j[k]) cfg[k] = j[k]; });
+      ['shelly', 'gen1', 'names', 'hidden', 'locked', 'groups', 'pins', 'egNames', 'egroup', 'price'].forEach(function (k) { if (j[k]) cfg[k] = j[k]; });
       if (j.hue && j.hue.ip) cfg.hue.ip = j.hue.ip;
       if (j.spotify) { if (j.spotify.clientId) cfg.spotify.clientId = j.spotify.clientId; if (j.spotify.device != null) cfg.spotify.device = j.spotify.device; }
       save(); syncDevices(); roomSig = null; renderRooms(); renderPlugs(); openSettings();
