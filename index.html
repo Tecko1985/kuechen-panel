@@ -27,14 +27,18 @@ button:disabled{cursor:default}
 svg{display:block}
 
 header{display:flex;align-items:center;gap:20px;padding:18px 24px 6px}
-.time{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+.time{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;flex:1}
 .clock{font-size:64px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1}
 .date{color:var(--mut);font-size:19px;font-weight:600}
 .status{margin-left:auto;background:#fbe9e7;color:var(--bad);font-size:14px;font-weight:600;border-radius:12px;padding:8px 12px;max-width:45%}
 .status:empty{display:none}
 .gear{width:54px;height:54px;border-radius:18px;background:var(--card);box-shadow:var(--sh);display:flex;align-items:center;justify-content:center;color:var(--mut);flex:none;margin-left:auto}
 .status:not(:empty)+.gear{margin-left:0}
-.wx{margin-left:auto;display:flex;align-items:center;gap:12px}
+.wx{display:flex;align-items:center;gap:12px}
+.batt{display:flex;align-items:center;gap:7px;font-size:16px;font-weight:700;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.batt svg{width:30px;height:16px;flex:none}
+.batt.low{color:var(--bad)}
+.batt.chg{color:var(--ondk)}
 .wx:not([hidden])~.status,.wx:not([hidden])~.gear{margin-left:0}
 .wx svg{width:44px;height:44px;color:var(--mut);flex:none}
 .wx b{font-size:36px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
@@ -270,6 +274,7 @@ main>section.plugsec{display:flex;flex-direction:column;overflow:hidden;padding-
   </div>
   <div class="wx" id="wx" hidden></div>
   <div class="status" id="status"></div>
+  <div class="batt" id="batt" hidden></div>
   <button class="gear" id="gear" aria-label="Einstellungen"></button>
 </header>
 <div class="batwarn" id="batwarn" hidden></div>
@@ -1743,7 +1748,18 @@ function batCheck() {
     if (r && isFinite(r.level)) { bat.level = r.level; bat.charging = r.charging; }
     var b = cfg.bat || {}, low = bat.level !== null && bat.level < (+b.min || 20) && bat.charging !== true;
     var night = batNight(), w = $('#batwarn');
-    setStatus('bat', low ? 'Akku ' + bat.level + ' %' : '');
+    var bb = $('#batt');
+    if (bat.level === null) bb.hidden = true;
+    else {
+      var lv = Math.max(0, Math.min(100, bat.level));
+      bb.className = 'batt' + (low ? ' low' : bat.charging ? ' chg' : '');
+      bb.innerHTML = '<svg viewBox="0 0 30 16"><rect x="1" y="1" width="25" height="14" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
+        '<rect x="27.3" y="5" width="2" height="6" rx="1" fill="currentColor"/>' +
+        '<rect x="3.2" y="3.2" width="' + (20.6 * lv / 100).toFixed(1) + '" height="9.6" rx="2" fill="currentColor"/>' +
+        (bat.charging ? '<path d="M14.5 2.5l-4 6.2h3.4l-1.4 4.8 4.6-6.6h-3.4z" style="fill:var(--card)" stroke="currentColor" stroke-width=".9" stroke-linejoin="round"/>' : '') + '</svg>' + lv + ' %';
+      bb.title = bat.charging ? 'lädt' : '';
+      bb.hidden = false;
+    }
     var show = low && !night && Date.now() > bat.snooze;
     if (show) {
       w.innerHTML = 'Tablet-Akku nur noch ' + bat.level + ' % – bitte Ladekabel einstecken <small>Tippen = 30 Min. Ruhe</small>';
