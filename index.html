@@ -800,7 +800,8 @@ function enTrack(k, total) {
   x.last = total; enSave();
 }
 setInterval(function () { if (enRoll()) { $('#plugs')._sig = null; renderPlugs(); } }, 60000);
-function fmtE(wh) { return wh < 1000 ? Math.round(wh) + ' Wh' : (wh / 1000).toFixed(wh < 100000 ? 1 : 0).replace('.', ',') + ' kWh'; }
+// immer kWh: unter 10 kWh zwei Nachkommastellen, unter 100 eine, darüber keine
+function fmtE(wh) { var k = wh / 1000; return k.toFixed(k < 10 ? 2 : k < 100 ? 1 : 0).replace('.', ',') + ' kWh'; }
 var WTAG = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 // Wochenverbrauch je Gruppe, ganz unten in der Steckdosen-Spalte
 function renderEnergy() {
