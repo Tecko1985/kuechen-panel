@@ -153,6 +153,13 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .g1 button{background:var(--soft);border-radius:11px;padding:9px 12px;font-weight:700;font-size:14px}
 .g1 button.flash{background:var(--on);color:#fff}
 .lk{color:var(--mut);flex:none;margin-top:2px}
+.plug .pe{flex:0 0 calc(100% + 26px);display:flex;justify-content:space-between;gap:8px;margin:9px -12px -11px -14px;padding:6px 12px 7px 14px;border-top:1px solid var(--line);background:rgba(23,25,28,.025);border-radius:0 0 18px 18px;font-size:13px;font-weight:700;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.plug .pe b{color:var(--ink);font-weight:800}
+.plug .pe small{font:inherit;flex:none}
+.plug .pe small+small{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.plug.on .pe{border-top-color:rgba(31,157,85,.22);background:rgba(31,157,85,.06)}
+.plug.on .pe b{color:var(--ondk)}
+.plug.hasE{flex-wrap:wrap}
 .proom{grid-column:1/-1;color:var(--mut);font-size:15px;font-weight:800;margin:10px 4px -2px}
 .proom:first-child{margin-top:0}
 
@@ -712,7 +719,10 @@ ShellyDev.prototype.reset = function () {
 ShellyDev.prototype.apply = function (s) {
   var self = this;
   Object.keys(s || {}).forEach(function (k) {
-    if (k.indexOf('switch:') === 0) { var ch = +k.slice(7); self.sw[ch] = Object.assign(self.sw[ch] || {}, s[k]); }
+    if (k.indexOf('switch:') === 0) {
+      var ch = +k.slice(7); self.sw[ch] = Object.assign(self.sw[ch] || {}, s[k]);
+      if (self.info && s[k].aenergy) enTrack(plugKey(self, ch), s[k].aenergy.total);
+    }
   });
 };
 ShellyDev.prototype.set = function (ch, on) {
@@ -741,6 +751,37 @@ function syncDevices() {
     if (!want[ip] || (want[ip] === 'g1') !== !!devs[ip].gen1) { devs[ip].destroy(); delete devs[ip]; }
   });
   Object.keys(want).forEach(function (ip) { if (!devs[ip]) devs[ip] = want[ip] === 'g1' ? new Gen1Dev(ip) : new ShellyDev(ip); });
+}
+/* Wochenverbrauch: der Shelly zählt Wh seit Inbetriebnahme; das Panel merkt sich den Stand und summiert die Zuwächse je Woche (Mo–So) */
+var EN_KEY = KEY + '.energy', en = { wk: 0, p: {} }, enT = 0;
+try { en = JSON.parse(localStorage.getItem(EN_KEY)) || en; } catch (e) {}
+function weekStart(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }
+function enSave() { clearTimeout(enT); enT = setTimeout(function () { try { localStorage.setItem(EN_KEY, JSON.stringify(en)); } catch (e) {} }, 3000); }
+function enRoll() {
+  var wk = weekStart(Date.now());
+  if (en.wk === wk) return false;
+  var next = en.wk && wk - en.wk < 8 * 864e5; // direkt folgende Woche? Dann wird sie zur Vorwoche
+  Object.keys(en.p).forEach(function (k) { var x = en.p[k]; x.prev = next ? x.acc : null; x.prevPart = next && x.since > en.wk; x.acc = 0; x.since = wk; });
+  en.wk = wk; enSave(); return true;
+}
+function enTrack(k, total) {
+  if (typeof total !== 'number') return;
+  enRoll();
+  var x = en.p[k];
+  if (!x) { en.p[k] = { last: total, acc: 0, since: Date.now(), prev: null }; enSave(); return; }
+  var d = total - x.last;
+  if (d === 0) return;
+  x.acc += d < 0 ? total : d; // kleiner als vorher = Zähler wurde zurückgesetzt
+  x.last = total; enSave();
+}
+setInterval(function () { if (enRoll()) { $('#plugs')._sig = null; renderPlugs(); } }, 60000);
+function fmtE(wh) { return wh < 1000 ? Math.round(wh) + ' Wh' : (wh / 1000).toFixed(wh < 100000 ? 1 : 0).replace('.', ',') + ' kWh'; }
+var WTAG = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+function plugEnergy(k) {
+  var x = en.p[k]; if (!x) return '';
+  var part = x.since > en.wk + 60000;
+  return '<small>' + (part ? 'seit ' + WTAG[new Date(x.since).getDay()] + ' ' : 'Woche ') + '<b>' + fmtE(x.acc) + '</b></small>' +
+    (x.prev != null ? '<small>Vorw. ' + (x.prevPart ? '≥ ' : '') + fmtE(x.prev) + '</small>' : '');
 }
 function plugKey(d, ch) { return ((d.info && d.info.mac) || d.ip) + ':' + ch; }
 function defaultName(d, ch, multi) {
@@ -776,7 +817,7 @@ function renderPlugs() {
   var rooms = {};
   list.forEach(function (p) { rooms[p.room] = 1; });
   var showHeads = Object.keys(rooms).length > 1, lastRoom = null, box = $('#plugs');
-  var sig = showHeads + '|' + list.map(function (p) { return [p.key, p.name, p.room, p.gen1, cfg.locked[p.key] ? 1 : 0].join('~'); }).join('|');
+  var sig = showHeads + '|' + list.map(function (p) { return [p.key, p.name, p.room, p.gen1, cfg.locked[p.key] ? 1 : 0, en.p[p.key] ? 1 : 0].join('~'); }).join('|');
   if (sig !== box._sig) {
     box._sig = sig;
     box.innerHTML = list.map(function (p) {
@@ -788,14 +829,17 @@ function renderPlugs() {
     list.forEach(function (p) {
       if (p.gen1) return;
       var el = box.querySelector('[data-k="' + p.key + '"]'); if (!el) return;
-      el.className = 'plug' + (!p.online ? ' offline' : p.on ? ' on' : '');
+      el.className = plugCls(p);
       el.disabled = !p.online;
       $('.pv', el).textContent = plugText(p);
+      var pe = $('.pe', el), eh = plugEnergy(p.key);
+      if (pe && pe.innerHTML !== eh) pe.innerHTML = eh;
     });
   }
   var onl = list.filter(function (p) { return p.on && p.online; }), w = onl.reduce(function (a, p) { return a + (p.w || 0); }, 0);
   $('#plugSum').textContent = !list.length ? '' : onl.length ? onl.length + ' an' + (w >= 1 ? ' · ' + fmtW(w) : '') : 'alle aus';
 }
+function plugCls(p) { return 'plug' + (!p.online ? ' offline' : p.on ? ' on' : '') + (en.p[p.key] ? ' hasE' : ''); }
 function plugText(p) { return !p.online ? 'nicht erreichbar' : p.on ? 'An' + (p.w != null ? ' · ' + fmtW(p.w) : '') : 'Aus'; }
 function plugTile(p, lk) {
   if (p.gen1) {
@@ -803,8 +847,10 @@ function plugTile(p, lk) {
       '<span class="g1"><button data-g1="' + p.key + '" data-on="1">An</button><button data-g1="' + p.key + '" data-on="0">Aus</button></span></div>';
   }
   var txt = plugText(p);
-  return '<button class="plug' + (!p.online ? ' offline' : p.on ? ' on' : '') + '" data-k="' + p.key + '"' + (p.online ? '' : ' disabled') + '>' +
-    '<span class="tx"><span class="pn">' + lk(p) + esc(p.name) + '</span><span class="pv">' + txt + '</span></span><i class="tg"></i></button>';
+  var e = plugEnergy(p.key);
+  return '<button class="' + plugCls(p) + '" data-k="' + p.key + '"' + (p.online ? '' : ' disabled') + '>' +
+    '<span class="tx"><span class="pn">' + lk(p) + esc(p.name) + '</span><span class="pv">' + txt + '</span></span><i class="tg"></i>' +
+    (e ? '<span class="pe">' + e + '</span>' : '') + '</button>';
 }
 function findPlug(k) { return plugEntries().filter(function (p) { return p.key === k; })[0]; }
 function confirmLocked(p, on) { return !cfg.locked[p.key] || confirm('„' + p.name + '“ wirklich ' + (on ? 'einschalten' : 'ausschalten') + '?'); }
