@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0f1215">
+<title>Küche</title>
+<style>
+:root{--bg:#0f1215;--card:#1a1e23;--card2:#252a31;--line:#2f353d;--txt:#eceff2;--mut:#8a939d;--acc:#f5b942;--bad:#ff6b6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+button:disabled{cursor:default}
+svg{display:block}
+
+header{display:flex;align-items:center;gap:18px;padding:14px 20px 4px}
+.clock{font-size:44px;font-weight:600;letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1}
+.date{color:var(--mut);font-size:17px}
+.status{margin-left:auto;color:var(--bad);font-size:14px;text-align:right;max-width:50%}
+.gear{width:52px;height:52px;border-radius:16px;background:var(--card);display:flex;align-items:center;justify-content:center;color:var(--mut);flex:none}
+
+main{display:grid;grid-template-columns:minmax(290px,350px) 1fr 1fr;gap:18px;padding:12px 20px 24px;align-items:start}
+@media (max-width:1050px){main{grid-template-columns:1fr 1fr}.music{grid-column:1/-1}}
+@media (max-width:660px){main{grid-template-columns:1fr}header{flex-wrap:wrap}}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);margin:2px 4px 10px;font-weight:600}
+.card{background:var(--card);border-radius:22px;padding:16px}
+.empty{color:var(--mut);text-align:center;padding:26px 16px}
+.empty .btn{margin-top:12px}
+
+/* Spotify */
+.cover{width:100%;padding-top:100%;border-radius:16px;background:#252a31 center/cover no-repeat;margin-bottom:14px;position:relative}
+.cover.none::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 18V6l11-2v12' fill='none' stroke='%23414852' stroke-width='1.6' stroke-linejoin='round'/%3E%3Ccircle cx='6.5' cy='18' r='2.5' fill='%23414852'/%3E%3Ccircle cx='17.5' cy='16' r='2.5' fill='%23414852'/%3E%3C/svg%3E") center/38% no-repeat}
+.track{font-size:21px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.artist{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:21px}
+.progress{height:4px;background:var(--line);border-radius:2px;margin:14px 0 6px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--txt)}
+.controls{display:flex;justify-content:space-around;align-items:center;margin:6px 0 8px}
+.ctl{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.ctl:active{background:var(--card2)}
+.ctl.big{width:88px;height:88px;background:var(--txt);color:#111}
+.ctl.big:active{transform:scale(.95)}
+.vol{display:flex;align-items:center;gap:10px;color:var(--mut)}
+.device{color:var(--mut);font-size:14px;margin-top:8px;min-height:19px}
+.device.err{color:var(--bad)}
+.music .btn{width:100%;margin-top:10px}
+
+/* Regler */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:38px;background:transparent;margin:0;display:block;--c:#eceff2;--p:50%}
+input[type=range]:focus{outline:none}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--c) var(--p),var(--line) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:#fff;margin-top:-10px;box-shadow:0 1px 5px rgba(0,0,0,.6)}
+input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--c) var(--p),var(--line) var(--p))}
+input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:#fff;border:0}
+
+/* Licht */
+.rooms{display:grid;gap:12px}
+.room,.lamp{background:var(--card);border-radius:22px;padding:10px 14px 6px;border:1px solid transparent;--cr:255,200,140}
+.room.on,.lamp.on{background:rgba(var(--cr),.13);border-color:rgba(var(--cr),.35)}
+.row-top{display:flex;align-items:center;gap:10px}
+.tgl{display:flex;align-items:center;gap:14px;flex:1;min-height:58px;min-width:0}
+.dot{width:44px;height:44px;border-radius:50%;background:#2a3037;flex:none;display:flex;align-items:center;justify-content:center;color:var(--mut);transition:background .2s}
+.on .dot{background:rgb(var(--cr));color:rgba(0,0,0,.55);box-shadow:0 0 18px rgba(var(--cr),.55)}
+.nm{font-size:19px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{color:var(--mut);font-size:14px;display:block}
+.more{width:50px;height:50px;border-radius:15px;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;flex:none;color:var(--mut)}
+.unreach{opacity:.5}
+
+/* Steckdosen */
+.plugs{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}
+.plug{background:var(--card);border-radius:20px;padding:14px;min-height:96px;display:flex;flex-direction:column;justify-content:space-between;border:1px solid transparent;text-align:left}
+.plug.on{background:rgba(245,185,66,.14);border-color:rgba(245,185,66,.45)}
+.plug .pn{font-weight:600;font-size:17px;display:flex;gap:6px;align-items:flex-start}
+.plug .pv{color:var(--mut);font-size:14px}
+.plug.on .pv{color:var(--acc)}
+.plug.offline{opacity:.4}
+.plug.busy{opacity:.7}
+.g1{display:flex;gap:8px;margin-top:8px}
+.g1 button{flex:1;background:var(--card2);border-radius:12px;padding:9px 0;text-align:center;font-weight:600}
+.g1 button.flash{background:var(--acc);color:#111}
+.lk{color:var(--mut);flex:none;margin-top:3px}
+
+/* Overlays */
+.overlay{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.6);display:flex;justify-content:flex-end;z-index:10}
+.panel{width:600px;max-width:100%;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#14181c;padding:0 20px 40px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#14181c;padding:16px 0 10px;z-index:2}
+.ph{font-size:24px;text-transform:none;letter-spacing:0;color:var(--txt);margin:0}
+.panel h3{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);margin:22px 0 10px}
+.btn{background:var(--card2);border-radius:14px;padding:12px 18px;font-weight:600;text-align:center;display:inline-block}
+.btn:active{opacity:.7}
+.btn.pri{background:var(--txt);color:#111}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--card2);border-radius:999px;padding:11px 17px}
+.chip:active{background:var(--txt);color:#111}
+.sw{display:flex;flex-wrap:wrap;gap:10px;padding:4px 0 8px}
+.sw button,.sw label{width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,255,255,.14);position:relative;overflow:hidden;flex:none}
+.sw label{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
+.sw label input{position:absolute;opacity:0;width:100%;height:100%;top:0;left:0;cursor:pointer}
+.lamps .lamp{margin-bottom:10px}
+.hint{color:var(--mut);font-size:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.field{margin:12px 0}
+.field label{display:block;color:var(--mut);font-size:14px;margin-bottom:5px}
+input[type=text],select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:11px 12px;font:inherit;-webkit-user-select:text;user-select:text}
+select{width:auto;flex:1}
+textarea{min-height:120px;font-size:13px;font-family:ui-monospace,Consolas,monospace}
+.code{background:var(--card2);border-radius:10px;padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:14px;-webkit-user-select:all;user-select:all;word-break:break-all}
+.checks{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:8px}
+.chk{display:flex;gap:8px;align-items:center;min-height:36px}
+.plugset{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center}
+.plugset .lkc{display:flex;align-items:center;gap:4px;color:var(--mut)}
+input[type=checkbox]{width:22px;height:22px;accent-color:#f5b942}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="clock" id="clock">--:--</div>
+    <div class="date" id="date"></div>
+  </div>
+  <div class="status" id="status"></div>
+  <button class="gear" id="gear" aria-label="Einstellungen"></button>
+</header>
+
+<main>
+  <section class="card music">
+    <div class="cover none" id="spCover"></div>
+    <div class="track" id="spTrack">Spotify</div>
+    <div class="artist" id="spArtist"></div>
+    <div class="progress"><i id="spProg"></i></div>
+    <div class="controls">
+      <button class="ctl" id="spPrev" aria-label="Zurück"></button>
+      <button class="ctl big" id="spPlay" aria-label="Abspielen"></button>
+      <button class="ctl" id="spNext" aria-label="Weiter"></button>
+    </div>
+    <div class="vol" id="spVolRow" hidden><span id="spVolIcon"></span><input type="range" min="0" max="100" id="spVol"></div>
+    <div class="device" id="spDevice"></div>
+    <button class="btn" id="spSetup" data-open-settings hidden>Spotify einrichten</button>
+  </section>
+
+  <section>
+    <h2>Licht</h2>
+    <div class="rooms" id="rooms"></div>
+  </section>
+
+  <section>
+    <h2>Steckdosen</h2>
+    <div class="plugs" id="plugs"></div>
+  </section>
+</main>
+
+<div class="overlay" id="sheet" hidden><div class="panel"></div></div>
+<div class="overlay" id="settings" hidden><div class="panel"></div></div>
+
+<script>
+'use strict';
+
+/* ---------- Einstellungen ---------- */
+var KEY = 'kuechenpanel.v1';
+var DEF = {
+  hue: { ip: '192.168.178.160', key: '' },
+  shelly: ['23','26','32','84','101','114','121','148','156','158','161','162','185','186','187','189','190','191'].map(function (x) { return '192.168.178.' + x; }),
+  gen1: ['192.168.178.24'],
+  names: {}, hidden: {}, locked: {}, groups: {},
+  spotify: { clientId: '', refresh: '', access: '', exp: 0, device: '' },
+  client: ''
+};
+var cfg = loadCfg();
+function loadCfg() {
+  var c = {};
+  try { c = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  var o = JSON.parse(JSON.stringify(DEF));
+  Object.keys(c).forEach(function (k) {
+    if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && c[k] && typeof c[k] === 'object') Object.assign(o[k], c[k]);
+    else o[k] = c[k];
+  });
+  if (!o.client) o.client = Math.random().toString(36).slice(2, 8);
+  return o;
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(cfg)); }
+save();
+
+/* ---------- Hilfen ---------- */
+function $(s, r) { return (r || document).querySelector(s); }
+function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function pct(bri) { return Math.max(1, Math.round(bri / 254 * 100)); }
+function fmtW(w) { return w >= 1000 ? (w / 1000).toFixed(1).replace('.', ',') + ' kW' : Math.round(w) + ' W'; }
+function ipNum(ip) { return ip.split('.').reduce(function (a, b) { return a * 256 + (+b); }, 0); }
+
+var ICON = {
+  play: '<svg width="40" height="40" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>',
+  pause: '<svg width="40" height="40" viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg>',
+  next: '<svg width="34" height="34" viewBox="0 0 24 24"><path d="M5.5 6l9 6-9 6zM16 6h2.3v12H16z" fill="currentColor"/></svg>',
+  prev: '<svg width="34" height="34" viewBox="0 0 24 24"><path d="M18.5 6l-9 6 9 6zM5.7 6H8v12H5.7z" fill="currentColor"/></svg>',
+  vol: '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 010 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  gear: '<svg width="26" height="26" viewBox="0 0 24 24"><path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96a7 7 0 00-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.47.47 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 00-.59.22L2.74 8.87a.47.47 0 00.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 00-.12-.61zM12 15.6a3.6 3.6 0 110-7.2 3.6 3.6 0 010 7.2z"/></svg>',
+  more: '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M9 5.5l6.5 6.5L9 18.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  palette: '<svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.8" cy="10" r="1.6" fill="currentColor"/><circle cx="13" cy="8" r="1.6" fill="currentColor"/><circle cx="16" cy="12" r="1.6" fill="currentColor"/></svg>',
+  power: '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 3.5v8M7.2 6.6a7 7 0 109.6 0" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg>',
+  lock: '<svg width="14" height="14" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 018 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>'
+};
+$('#gear').innerHTML = ICON.gear;
+$('#spPrev').innerHTML = ICON.prev;
+$('#spNext').innerHTML = ICON.next;
+$('#spPlay').innerHTML = ICON.play;
+$('#spVolIcon').innerHTML = ICON.vol;
+
+/* ---------- Uhr & Status ---------- */
+var WD = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+var MON = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+function tick() {
+  var d = new Date();
+  $('#clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  $('#date').textContent = WD[d.getDay()] + ', ' + d.getDate() + '. ' + MON[d.getMonth()];
+}
+var statusParts = {};
+function setStatus(part, msg) {
+  if (msg) statusParts[part] = msg; else delete statusParts[part];
+  $('#status').textContent = Object.keys(statusParts).map(function (k) { return statusParts[k]; }).join(' · ');
+}
+
+/* ---------- Farben ---------- */
+function gam(c) { return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055; }
+function norm(rgb) { var m = Math.max(rgb[0], rgb[1], rgb[2]) || 1; return rgb.map(function (v) { return Math.round(clamp(v / m, 0, 1) * 255); }); }
+function xyToRgb(x, y) {
+  if (!y) return [255, 255, 255];
+  var Y = 1, X = Y / y * x, Z = Y / y * (1 - x - y);
+  var r = X * 1.656492 - Y * 0.354851 - Z * 0.255038;
+  var g = -X * 0.707196 + Y * 1.655397 + Z * 0.036152;
+  var b = X * 0.051713 - Y * 0.121364 + Z * 1.011530;
+  return norm([gam(Math.max(0, r)), gam(Math.max(0, g)), gam(Math.max(0, b))]);
+}
+function rgbToXy(r, g, b) {
+  var c = [r, g, b].map(function (v) { v /= 255; return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92; });
+  var X = c[0] * 0.664511 + c[1] * 0.154324 + c[2] * 0.162028;
+  var Y = c[0] * 0.283881 + c[1] * 0.668433 + c[2] * 0.047685;
+  var Z = c[0] * 0.000088 + c[1] * 0.072310 + c[2] * 0.986039;
+  var s = X + Y + Z;
+  if (!s) return [0.3227, 0.329];
+  return [+(X / s).toFixed(4), +(Y / s).toFixed(4)];
+}
+function ctToRgb(mired) {
+  var t = 1e6 / mired / 100, r, g, b;
+  if (t <= 66) { r = 255; g = 99.47 * Math.log(t) - 161.12; b = t <= 19 ? 0 : 138.52 * Math.log(t - 10) - 305.04; }
+  else { r = 329.7 * Math.pow(t - 60, -0.1332); g = 288.12 * Math.pow(t - 60, -0.0755); b = 255; }
+  return [r, g, b].map(function (v) { return Math.round(clamp(v, 0, 255)); });
+}
+function hsToRgb(h, s) {
+  h = h / 65535 * 6; s = s / 254;
+  var i = Math.floor(h) % 6, f = h - Math.floor(h), p = 1 - s, q = 1 - s * f, t = 1 - s * (1 - f);
+  var v = [[1, t, p], [q, 1, p], [p, 1, t], [p, q, 1], [t, p, 1], [1, p, q]][i];
+  return v.map(function (x) { return Math.round(x * 255); });
+}
+function lightRgb(st) {
+  if (st.colormode === 'ct' && st.ct) return ctToRgb(st.ct);
+  if (st.colormode === 'xy' && st.xy) return xyToRgb(st.xy[0], st.xy[1]);
+  if (st.colormode === 'hs') return hsToRgb(st.hue || 0, st.sat || 0);
+  return [255, 214, 170];
+}
+var SWATCHES = [
+  { n: 'Warmweiß', ct: 454 }, { n: 'Weiß', ct: 330 }, { n: 'Tageslicht', ct: 200 },
+  { n: 'Rot', rgb: [255, 30, 20] }, { n: 'Orange', rgb: [255, 115, 0] }, { n: 'Gelb', rgb: [255, 215, 40] },
+  { n: 'Grün', rgb: [40, 220, 60] }, { n: 'Türkis', rgb: [0, 210, 200] }, { n: 'Blau', rgb: [30, 80, 255] },
+  { n: 'Lila', rgb: [150, 50, 255] }, { n: 'Pink', rgb: [255, 50, 170] }
+];
+function swatchHtml() {
+  return SWATCHES.map(function (s, i) {
+    var c = s.ct ? ctToRgb(s.ct) : s.rgb;
+    return '<button data-sw="' + i + '" aria-label="' + s.n + '" style="background:rgb(' + c.join(',') + ')"></button>';
+  }).join('') + '<label aria-label="Eigene Farbe"><input type="color" value="#ff8800"></label>';
+}
+function colorBody(sw) { return sw.ct ? { on: true, ct: sw.ct } : { on: true, xy: rgbToXy(sw.rgb[0], sw.rgb[1], sw.rgb[2]) }; }
+
+/* ---------- Regler ---------- */
+function paintSlider(inp) { inp.style.setProperty('--p', ((inp.value - inp.min) / (inp.max - inp.min) * 100) + '%'); }
+function setSlider(inp, val, rgb) {
+  if (rgb) inp.style.setProperty('--c', 'rgb(' + rgb.join(',') + ')');
+  if (inp._drag && Date.now() - inp._drag < 2500) return;
+  inp.value = val; paintSlider(inp);
+}
+function bindSlider(inp, send) {
+  var last = 0, timer = null;
+  function fire() { last = Date.now(); timer = null; send(+inp.value); }
+  inp.addEventListener('input', function () {
+    inp._drag = Date.now(); paintSlider(inp);
+    var wait = 300 - (Date.now() - last);
+    if (wait <= 0) fire(); else if (!timer) timer = setTimeout(fire, wait);
+  });
+  inp.addEventListener('change', function () { inp._drag = Date.now(); if (timer) clearTimeout(timer); fire(); });
+}
+
+/* ---------- Philips Hue ---------- */
+var hue = { lights: {}, groups: {}, scenes: {}, scenesAt: 0, ok: false, busy: false };
+var hueHold = 0;
+function hueReq(path, method, body) {
+  return fetch('http://' + cfg.hue.ip + '/api/' + cfg.hue.key + path, { method: method || 'GET', cache: 'no-store', body: body ? JSON.stringify(body) : undefined })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      var e = Array.isArray(j) && j.filter(function (x) { return x.error; })[0];
+      if (e) throw new Error(e.error.description);
+      return j;
+    });
+}
+function hueSet(path, body) {
+  hueHold = Date.now() + 1800;
+  return hueReq(path, 'PUT', body).then(function () { setStatus('hue'); })
+    .catch(function (e) { setStatus('hue', 'Hue: ' + e.message); });
+}
+function huePoll() {
+  if (!cfg.hue.key) { hue.ok = false; renderRooms(); return; }
+  if (hue.busy) return;
+  hue.busy = true;
+  Promise.all([hueReq('/lights'), hueReq('/groups'),
+    Date.now() - hue.scenesAt > 300000 ? hueReq('/scenes') : Promise.resolve(null)])
+    .then(function (r) {
+      if (r[2]) { hue.scenes = r[2]; hue.scenesAt = Date.now(); }
+      if (Date.now() < hueHold) return;
+      hue.lights = r[0]; hue.groups = r[1]; hue.ok = true; setStatus('hue');
+    })
+    .catch(function (e) { hue.ok = false; setStatus('hue', 'Hue nicht erreichbar'); })
+    .then(function () { hue.busy = false; renderRooms(); updateSheet(); });
+}
+function groupShown(g) { var v = cfg.groups[g.id]; return v !== undefined ? v : g.type === 'Room'; }
+function hueGroupList() {
+  return Object.keys(hue.groups).map(function (id) { return Object.assign({ id: id }, hue.groups[id]); })
+    .filter(function (g) { return (g.type === 'Room' || g.type === 'Zone') && g.lights.length; });
+}
+function groupInfo(g) {
+  var ls = g.lights.map(function (i) { return hue.lights[i]; }).filter(Boolean);
+  var reach = ls.filter(function (l) { return l.state.reachable !== false; });
+  var on = reach.filter(function (l) { return l.state.on; });
+  var bri = on.length ? Math.round(on.reduce(function (a, l) { return a + l.state.bri; }, 0) / on.length) : ((g.action && g.action.bri) || 127);
+  var c = [255, 200, 140];
+  if (on.length) {
+    var cs = on.map(function (l) { return lightRgb(l.state); });
+    c = norm([0, 1, 2].map(function (i) { return cs.reduce(function (a, x) { return a + x[i]; }, 0) / cs.length; }));
+  }
+  return { ls: ls, reach: reach, on: on, bri: bri, c: c };
+}
+function sceneList(gid) {
+  var seen = {}, own = (hue.groups[gid] && hue.groups[gid].lights) || [];
+  // Szenen von Zonen, die nur aus Lampen dieses Raums bestehen, gehören mit dazu
+  function fits(g) {
+    if (g === gid) return true;
+    var z = hue.groups[g];
+    return !!(z && z.type === 'Zone' && z.lights.length && z.lights.every(function (l) { return own.indexOf(l) >= 0; }));
+  }
+  return Object.keys(hue.scenes).map(function (id) { return Object.assign({ id: id }, hue.scenes[id]); })
+    .filter(function (s) {
+      if (!s.group || !fits(s.group) || /^Automation/i.test(s.name) || seen[s.name]) return false;
+      seen[s.name] = 1; return true;
+    })
+    .sort(function (a, b) { return a.name.localeCompare(b.name, 'de'); });
+}
+// Änderung sofort lokal anzeigen, bevor die Bridge antwortet
+function applyLocal(lightIds, body) {
+  lightIds.forEach(function (id) {
+    var l = hue.lights[id]; if (!l || l.state.reachable === false) return;
+    if ('on' in body) l.state.on = body.on;
+    if ('bri' in body) l.state.bri = body.bri;
+    if ('ct' in body) { l.state.ct = body.ct; l.state.colormode = 'ct'; }
+    if ('xy' in body) { l.state.xy = body.xy; l.state.colormode = 'xy'; }
+  });
+  renderRooms(); updateSheet();
+}
+function setGroup(id, body) { applyLocal(hue.groups[id].lights, body); hueSet('/groups/' + id + '/action', body); }
+function setLight(id, body) { applyLocal([id], body); hueSet('/lights/' + id + '/state', body); }
+
+var roomSig = null;
+function renderRooms() {
+  var box = $('#rooms');
+  if (!cfg.hue.key) {
+    roomSig = null;
+    box.innerHTML = '<div class="card empty">Hue ist noch nicht verbunden.<br><button class="btn" data-open-settings>Einrichten</button></div>';
+    return;
+  }
+  var list = hueGroupList().filter(groupShown);
+  if (!list.length) {
+    roomSig = null;
+    box.innerHTML = '<div class="card empty">' + (hue.ok ? 'Keine Räume ausgewählt.' : 'Verbinde mit der Hue Bridge …') + '</div>';
+    return;
+  }
+  var sig = list.map(function (g) { return g.id + g.name; }).join('|');
+  if (sig !== roomSig) {
+    roomSig = sig;
+    box.innerHTML = list.map(function (g) {
+      return '<div class="room" data-g="' + g.id + '"><div class="row-top">' +
+        '<button class="tgl"><span class="dot">' + ICON.power + '</span><span style="min-width:0"><span class="nm">' + esc(g.name) + '</span><span class="sub"></span></span></button>' +
+        '<button class="more" aria-label="Details">' + ICON.more + '</button></div>' +
+        '<input type="range" min="1" max="254" class="bri"></div>';
+    }).join('');
+    $$('.room', box).forEach(function (el) {
+      var id = el.getAttribute('data-g');
+      $('.tgl', el).onclick = function () { setGroup(id, { on: !groupInfo(hue.groups[id]).on.length }); };
+      $('.more', el).onclick = function () { openRoom(id); };
+      bindSlider($('.bri', el), function (v) { setGroup(id, { on: true, bri: v }); });
+    });
+  }
+  list.forEach(function (g) {
+    var el = $('.room[data-g="' + g.id + '"]', box); if (!el) return;
+    var inf = groupInfo(g), any = inf.on.length > 0;
+    el.classList.toggle('on', any);
+    el.classList.toggle('unreach', !inf.reach.length);
+    el.style.setProperty('--cr', inf.c.join(','));
+    $('.sub', el).textContent = !inf.reach.length ? 'nicht erreichbar'
+      : any ? (inf.on.length === inf.ls.length ? 'an' : inf.on.length + ' von ' + inf.ls.length + ' an') + ' · ' + pct(inf.bri) + ' %' : 'aus';
+    setSlider($('.bri', el), inf.bri, any ? inf.c : null);
+  });
+}
+
+/* Raum-Details */
+var sheetG = null;
+function openRoom(id) {
+  var g = hue.groups[id]; if (!g) return;
+  sheetG = id;
+  var scenes = sceneList(id);
+  var p = $('#sheet .panel');
+  p.innerHTML = '<div class="panel-head"><h2 class="ph">' + esc(g.name) + '</h2><button class="btn" data-close>Fertig</button></div>' +
+    (scenes.length ? '<h3>Szenen</h3><div class="chips">' + scenes.map(function (s) { return '<button class="chip" data-scene="' + s.id + '">' + esc(s.name) + '</button>'; }).join('') + '</div>' : '') +
+    '<h3>Farbe für den ganzen Raum</h3><div class="sw" data-target="g:' + id + '">' + swatchHtml() + '</div>' +
+    '<h3>Lampen</h3><div class="lamps">' + g.lights.map(function (lid) {
+      var l = hue.lights[lid]; if (!l) return '';
+      return '<div class="lamp" data-l="' + lid + '"><div class="row-top">' +
+        '<button class="tgl"><span class="dot">' + ICON.power + '</span><span style="min-width:0"><span class="nm">' + esc(l.name) + '</span><span class="sub"></span></span></button>' +
+        '<button class="more col" aria-label="Farbe">' + ICON.palette + '</button></div>' +
+        '<input type="range" min="1" max="254" class="bri">' +
+        '<div class="sw" data-target="l:' + lid + '" hidden>' + swatchHtml() + '</div></div>';
+    }).join('') + '</div>';
+
+  $$('[data-scene]', p).forEach(function (b) {
+    b.onclick = function () {
+      var sid = b.getAttribute('data-scene'), sg = (hue.scenes[sid] && hue.scenes[sid].group) || id;
+      hueSet('/groups/' + sg + '/action', { scene: sid }).then(function () { setTimeout(huePoll, 600); });
+    };
+  });
+  $$('.sw', p).forEach(function (box) {
+    var t = box.getAttribute('data-target').split(':');
+    function apply(body) { if (t[0] === 'g') setGroup(t[1], body); else setLight(t[1], body); }
+    $$('[data-sw]', box).forEach(function (b) { b.onclick = function () { apply(colorBody(SWATCHES[+b.getAttribute('data-sw')])); }; });
+    $('input[type=color]', box).addEventListener('change', function (e) {
+      var v = e.target.value; apply({ on: true, xy: rgbToXy(parseInt(v.substr(1, 2), 16), parseInt(v.substr(3, 2), 16), parseInt(v.substr(5, 2), 16)) });
+    });
+  });
+  $$('.lamp', p).forEach(function (el) {
+    var lid = el.getAttribute('data-l');
+    $('.tgl', el).onclick = function () { var l = hue.lights[lid]; if (l && l.state.reachable !== false) setLight(lid, { on: !l.state.on }); };
+    $('.col', el).onclick = function () { var s = $('.sw', el); s.hidden = !s.hidden; };
+    bindSlider($('.bri', el), function (v) { setLight(lid, { on: true, bri: v }); });
+  });
+  $('#sheet').hidden = false;
+  updateSheet();
+}
+function updateSheet() {
+  if (sheetG === null || $('#sheet').hidden) return;
+  $$('#sheet .lamp').forEach(function (el) {
+    var l = hue.lights[el.getAttribute('data-l')]; if (!l) return;
+    var reach = l.state.reachable !== false, on = reach && l.state.on, c = lightRgb(l.state);
+    el.classList.toggle('on', on);
+    el.classList.toggle('unreach', !reach);
+    el.style.setProperty('--cr', c.join(','));
+    $('.sub', el).textContent = !reach ? 'nicht erreichbar' : on ? pct(l.state.bri) + ' %' : 'aus';
+    setSlider($('.bri', el), l.state.bri || 1, on ? c : null);
+  });
+}
+
+/* ---------- Shelly ---------- */
+var devs = {};
+function ShellyDev(ip) {
+  this.ip = ip; this.ws = null; this.online = false; this.info = null; this.sw = {}; this.chName = {}; this.devName = '';
+  this.seq = 1; this.pending = {}; this.retry = 1500; this.dead = false;
+  this.connect();
+}
+ShellyDev.prototype.connect = function () {
+  var self = this, ws;
+  if (this.dead) return;
+  try { ws = new WebSocket('ws://' + this.ip + '/rpc'); } catch (e) { return this.later(); }
+  this.ws = ws;
+  ws.onopen = function () {
+    self.retry = 1500;
+    self.call('Shelly.GetDeviceInfo').then(function (i) { self.info = i; renderPlugsSoon(); }).catch(function () {});
+    self.call('Shelly.GetConfig').then(function (c) {
+      self.devName = (c.sys && c.sys.device && c.sys.device.name) || '';
+      Object.keys(c).forEach(function (k) { if (k.indexOf('switch:') === 0 && c[k].name) self.chName[+k.slice(7)] = c[k].name; });
+      renderPlugsSoon();
+    }).catch(function () {});
+    self.refresh();
+  };
+  ws.onmessage = function (e) {
+    var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.id != null && self.pending[m.id]) {
+      var p = self.pending[m.id]; delete self.pending[m.id];
+      if (m.error) p.rej(new Error(m.error.message)); else p.res(m.result);
+    } else if (m.method === 'NotifyStatus' || m.method === 'NotifyFullStatus') {
+      self.apply(m.params); renderPlugsSoon();
+    }
+  };
+  ws.onclose = function () { self.online = false; renderPlugsSoon(); self.later(); };
+  ws.onerror = function () { try { ws.close(); } catch (x) {} };
+};
+ShellyDev.prototype.later = function () {
+  var self = this; clearTimeout(this.t);
+  if (this.dead) return;
+  this.t = setTimeout(function () { self.connect(); }, this.retry);
+  this.retry = Math.min(this.retry * 2, 30000);
+};
+ShellyDev.prototype.call = function (method, params) {
+  var self = this;
+  return new Promise(function (res, rej) {
+    if (!self.ws || self.ws.readyState !== 1) return rej(new Error('offline'));
+    var id = self.seq++;
+    self.pending[id] = { res: res, rej: rej };
+    self.ws.send(JSON.stringify({ id: id, src: 'kuechenpanel-' + cfg.client, method: method, params: params }));
+    setTimeout(function () { if (self.pending[id]) { delete self.pending[id]; rej(new Error('timeout')); } }, 6000);
+  });
+};
+ShellyDev.prototype.refresh = function () {
+  var self = this;
+  return this.call('Shelly.GetStatus').then(function (s) { self.apply(s); self.online = true; renderPlugsSoon(); }).catch(function () {});
+};
+ShellyDev.prototype.apply = function (s) {
+  var self = this;
+  Object.keys(s || {}).forEach(function (k) {
+    if (k.indexOf('switch:') === 0) { var ch = +k.slice(7); self.sw[ch] = Object.assign(self.sw[ch] || {}, s[k]); }
+  });
+};
+ShellyDev.prototype.set = function (ch, on) {
+  var self = this;
+  if (this.sw[ch]) this.sw[ch].output = on;
+  renderPlugs();
+  return this.call('Switch.Set', { id: ch, on: on }).catch(function () { self.refresh(); });
+};
+ShellyDev.prototype.destroy = function () {
+  this.dead = true; clearTimeout(this.t);
+  if (this.ws) { this.ws.onclose = null; try { this.ws.close(); } catch (e) {} }
+};
+
+// Alte Shelly-Generation (Plug S): keine Rückmeldung möglich, nur schalten
+function Gen1Dev(ip) { this.ip = ip; this.gen1 = true; this.sw = { 0: {} }; this.online = true; this.chName = {}; this.devName = ''; }
+Gen1Dev.prototype.set = function (ch, on) { return fetch('http://' + this.ip + '/relay/' + ch + '?turn=' + (on ? 'on' : 'off'), { mode: 'no-cors' }).catch(function () {}); };
+Gen1Dev.prototype.destroy = function () {};
+Gen1Dev.prototype.refresh = function () {};
+
+function syncDevices() {
+  var want = {};
+  cfg.shelly.forEach(function (ip) { want[ip] = 'g2'; });
+  cfg.gen1.forEach(function (ip) { want[ip] = 'g1'; });
+  Object.keys(devs).forEach(function (ip) {
+    if (!want[ip] || (want[ip] === 'g1') !== !!devs[ip].gen1) { devs[ip].destroy(); delete devs[ip]; }
+  });
+  Object.keys(want).forEach(function (ip) { if (!devs[ip]) devs[ip] = want[ip] === 'g1' ? new Gen1Dev(ip) : new ShellyDev(ip); });
+}
+function plugKey(d, ch) { return ((d.info && d.info.mac) || d.ip) + ':' + ch; }
+function defaultName(d, ch, multi) {
+  if (d.chName[ch]) return d.chName[ch];
+  var app = (d.info && d.info.app) || '';
+  var base = d.devName || ((d.gen1 ? 'Steckdose alt' : /Strip/i.test(app) ? 'Leiste' : /Wall/i.test(app) ? 'Wall Display' : 'Steckdose') + ' .' + d.ip.split('.').pop());
+  return base + (multi ? ' · ' + (ch + 1) : '');
+}
+function plugEntries() {
+  var out = [];
+  Object.keys(devs).sort(function (a, b) { return ipNum(a) - ipNum(b); }).forEach(function (ip) {
+    var d = devs[ip];
+    var chs = Object.keys(d.sw).map(Number).sort(function (a, b) { return a - b; });
+    if (!chs.length) chs = [0];
+    chs.forEach(function (ch) {
+      var s = d.sw[ch] || {}, k = plugKey(d, ch), multi = chs.length > 1;
+      var def = defaultName(d, ch, multi);
+      out.push({ key: k, ip: ip, ch: ch, dev: d, gen1: !!d.gen1, online: d.online && !!d.sw[ch], on: !!s.output, w: s.apower,
+        def: def, name: cfg.names[k] || cfg.names[ip + ':' + ch] || def });
+    });
+  });
+  return out;
+}
+var plugRaf = 0;
+function renderPlugsSoon() { if (!plugRaf) plugRaf = requestAnimationFrame(function () { plugRaf = 0; renderPlugs(); }); }
+function renderPlugs() {
+  var list = plugEntries().filter(function (p) { return !cfg.hidden[p.key]; });
+  var lk = function (p) { return cfg.locked[p.key] ? '<span class="lk">' + ICON.lock + '</span>' : ''; };
+  $('#plugs').innerHTML = list.map(function (p) {
+    if (p.gen1) {
+      return '<div class="plug"><span class="pn">' + lk(p) + esc(p.name) + '</span><span class="pv">Zustand unbekannt</span>' +
+        '<div class="g1"><button data-g1="' + p.key + '" data-on="1">An</button><button data-g1="' + p.key + '" data-on="0">Aus</button></div></div>';
+    }
+    var txt = !p.online ? 'nicht erreichbar' : p.on ? 'An' + (p.w != null ? ' · ' + fmtW(p.w) : '') : 'Aus';
+    return '<button class="plug' + (!p.online ? ' offline' : p.on ? ' on' : '') + '" data-k="' + p.key + '"' + (p.online ? '' : ' disabled') + '>' +
+      '<span class="pn">' + lk(p) + esc(p.name) + '</span><span class="pv">' + txt + '</span></button>';
+  }).join('') || '<div class="card empty">Keine Steckdosen ausgewählt.</div>';
+}
+function findPlug(k) { return plugEntries().filter(function (p) { return p.key === k; })[0]; }
+function confirmLocked(p, on) { return !cfg.locked[p.key] || confirm('„' + p.name + '“ wirklich ' + (on ? 'einschalten' : 'ausschalten') + '?'); }
+$('#plugs').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-k],[data-g1]'); if (!b) return;
+  if (b.hasAttribute('data-g1')) {
+    var p1 = findPlug(b.getAttribute('data-g1')), on1 = b.getAttribute('data-on') === '1';
+    if (!p1 || !confirmLocked(p1, on1)) return;
+    p1.dev.set(p1.ch, on1);
+    b.classList.add('flash'); setTimeout(function () { b.classList.remove('flash'); }, 600);
+    return;
+  }
+  var p = findPlug(b.getAttribute('data-k'));
+  if (!p || !p.online || !confirmLocked(p, !p.on)) return;
+  p.dev.set(p.ch, !p.on);
+});
+function probeShelly(ip) {
+  return new Promise(function (res) {
+    var w, done = false;
+    function fin(v) { if (done) return; done = true; clearTimeout(t); try { w.close(); } catch (e) {} res(v); }
+    try { w = new WebSocket('ws://' + ip + '/rpc'); } catch (e) { return res(false); }
+    var t = setTimeout(function () { fin(false); }, 2500);
+    w.onopen = function () { w.send(JSON.stringify({ id: 1, src: 'scan', method: 'Shelly.GetDeviceInfo' })); };
+    w.onmessage = function (e) { var ok = false; try { ok = !!JSON.parse(e.data).result; } catch (x) {} fin(ok); };
+    w.onerror = function () { fin(false); };
+  });
+}
+function scanShelly(onProgress) {
+  var prefix = cfg.hue.ip.split('.').slice(0, 3).join('.') + '.', found = [], n = 1, doneCount = 0;
+  function worker() {
+    if (n > 254) return Promise.resolve();
+    var ip = prefix + (n++);
+    return probeShelly(ip).then(function (ok) { if (ok) found.push(ip); onProgress(++doneCount, found.length); return worker(); });
+  }
+  var ws = []; for (var i = 0; i < 24; i++) ws.push(worker());
+  return Promise.all(ws).then(function () { return found.sort(function (a, b) { return ipNum(a) - ipNum(b); }); });
+}
+
+/* ---------- Spotify ---------- */
+var SCOPES = 'user-read-playback-state user-modify-playback-state user-read-currently-playing';
+var TOKEN_URL = 'https://accounts.spotify.com/api/token';
+var sp = { state: null, at: 0, msgUntil: 0, busy: false };
+function redirectUri() { return location.origin + location.pathname; }
+function spReady() { return !!(cfg.spotify.clientId && cfg.spotify.refresh); }
+function b64url(buf) {
+  var s = ''; new Uint8Array(buf).forEach(function (b) { s += String.fromCharCode(b); });
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function spLogin() {
+  if (!cfg.spotify.clientId) { alert('Bitte zuerst die Client-ID eintragen.'); return; }
+  if (!(window.crypto && crypto.subtle)) { alert('Die Spotify-Anmeldung geht nur über https:// oder http://127.0.0.1 – nicht über diese Adresse.'); return; }
+  var v = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)).then(function (h) {
+    localStorage.setItem(KEY + '.pkce', v);
+    location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+      client_id: cfg.spotify.clientId, response_type: 'code', redirect_uri: redirectUri(),
+      code_challenge_method: 'S256', code_challenge: b64url(h), scope: SCOPES
+    });
+  });
+}
+function spStore(j) {
+  cfg.spotify.access = j.access_token;
+  cfg.spotify.exp = Date.now() + j.expires_in * 1000;
+  if (j.refresh_token) cfg.spotify.refresh = j.refresh_token;
+  save();
+}
+function spTokenCall(params) {
+  return fetch(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() })
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error_description || j.error || r.status); e.code = j.error; throw e; } return j; }); });
+}
+function spHandleRedirect() {
+  var q = new URLSearchParams(location.search), code = q.get('code'), err = q.get('error');
+  if (!code && !err) return Promise.resolve();
+  history.replaceState(null, '', location.pathname);
+  if (err) { spMsg('Spotify-Anmeldung abgebrochen'); return Promise.resolve(); }
+  return spTokenCall({ grant_type: 'authorization_code', code: code, redirect_uri: redirectUri(), client_id: cfg.spotify.clientId, code_verifier: localStorage.getItem(KEY + '.pkce') || '' })
+    .then(function (j) { spStore(j); localStorage.removeItem(KEY + '.pkce'); spMsg('Spotify ist verbunden.', true); })
+    .catch(function (e) { spMsg('Spotify-Anmeldung fehlgeschlagen: ' + e.message); });
+}
+var spRefreshing = null;
+function spToken() {
+  var s = cfg.spotify;
+  if (s.access && Date.now() < s.exp - 60000) return Promise.resolve(s.access);
+  if (!s.refresh) return Promise.reject(new Error('Spotify nicht angemeldet'));
+  if (!spRefreshing) {
+    spRefreshing = spTokenCall({ grant_type: 'refresh_token', refresh_token: s.refresh, client_id: s.clientId })
+      .then(function (j) { spStore(j); spRefreshing = null; return s.access; })
+      .catch(function (e) {
+        spRefreshing = null;
+        if (e.code === 'invalid_grant') { s.refresh = ''; s.access = ''; save(); }
+        throw e;
+      });
+  }
+  return spRefreshing;
+}
+function spApi(method, path, body) {
+  return spToken().then(function (t) {
+    var h = { Authorization: 'Bearer ' + t };
+    if (body) h['Content-Type'] = 'application/json';
+    return fetch('https://api.spotify.com/v1' + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined });
+  }).then(function (r) {
+    if (r.status === 401) cfg.spotify.exp = 0;
+    return r.text().then(function (txt) {
+      var j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
+      if (!r.ok) {
+        var msg = (j && j.error && (j.error.message || j.error)) || ('Fehler ' + r.status);
+        if (/premium/i.test(msg)) msg = 'Dafür braucht es Spotify Premium.';
+        if (/no active device/i.test(msg)) msg = 'Kein aktives Spotify-Gerät.';
+        throw new Error(msg);
+      }
+      return j;
+    });
+  });
+}
+function spMsg(text, ok) {
+  sp.msgUntil = Date.now() + 7000;
+  var d = $('#spDevice'); d.textContent = text; d.classList.toggle('err', !ok);
+}
+function spPoll() {
+  if (!spReady() || sp.busy) { renderSpotify(); return; }
+  sp.busy = true;
+  spApi('GET', '/me/player?additional_types=episode')
+    .then(function (st) { sp.state = st; sp.at = Date.now(); setStatus('sp'); })
+    .catch(function (e) { setStatus('sp', 'Spotify: ' + e.message); })
+    .then(function () { sp.busy = false; renderSpotify(); });
+}
+function spItemInfo(it) {
+  if (!it) return { title: '', sub: '', img: '' };
+  var imgs = (it.album && it.album.images) || (it.images) || (it.show && it.show.images) || [];
+  return {
+    title: it.name,
+    sub: it.artists ? it.artists.map(function (a) { return a.name; }).join(', ') : (it.show ? it.show.name : ''),
+    img: imgs.length ? imgs[0].url : ''
+  };
+}
+var lastImg = null;
+function renderSpotify() {
+  var ready = spReady(), st = sp.state, playing = !!(st && st.is_playing);
+  $('#spSetup').hidden = ready;
+  $('#spPlay').innerHTML = playing ? ICON.pause : ICON.play;
+  var inf = spItemInfo(st && st.item);
+  $('#spTrack').textContent = !ready ? 'Spotify' : inf.title || 'Gerade läuft nichts';
+  $('#spArtist').textContent = !ready ? 'Noch nicht verbunden' : inf.sub || (st ? '' : 'Play startet die Musik');
+  if (inf.img !== lastImg) {
+    lastImg = inf.img;
+    var c = $('#spCover');
+    c.style.backgroundImage = inf.img ? 'url("' + inf.img + '")' : '';
+    c.classList.toggle('none', !inf.img);
+  }
+  var dev = st && st.device;
+  $('#spVolRow').hidden = !(dev && dev.supports_volume !== false && dev.volume_percent != null);
+  if (dev && dev.volume_percent != null) setSlider($('#spVol'), dev.volume_percent);
+  if (Date.now() > sp.msgUntil) {
+    var d = $('#spDevice'); d.classList.remove('err');
+    d.textContent = dev ? (playing ? 'Läuft auf ' : 'Pausiert auf ') + dev.name : '';
+  }
+  renderProgress();
+}
+function renderProgress() {
+  var st = sp.state, w = 0;
+  if (st && st.item && st.item.duration_ms) {
+    var pos = st.progress_ms + (st.is_playing ? Date.now() - sp.at : 0);
+    w = clamp(pos / st.item.duration_ms * 100, 0, 100);
+  }
+  $('#spProg').style.width = w + '%';
+}
+function spPickDevice(list) {
+  var want = cfg.spotify.device;
+  return list.filter(function (d) { return want && d.name === want; })[0] ||
+    (!want && (list.filter(function (d) { return d.is_active; })[0] || list.filter(function (d) { return /tablet|smartphone/i.test(d.type); })[0] || list[0])) || null;
+}
+function spFindDevice() {
+  return spApi('GET', '/me/player/devices').then(function (r) {
+    var d = spPickDevice((r && r.devices) || []);
+    if (d || !window.fully) return d;
+    // Im Fully Kiosk Browser: Spotify-App starten, danach zurück zum Panel
+    spMsg('Starte die Spotify-App …', true);
+    try { fully.startApplication('com.spotify.music'); } catch (e) {}
+    var tries = 0;
+    function again() {
+      return sleep(2000).then(function () {
+        if (tries === 2) { try { fully.bringToForeground(); } catch (e) {} }
+        return spApi('GET', '/me/player/devices');
+      }).then(function (r2) {
+        var d2 = spPickDevice((r2 && r2.devices) || []);
+        if (d2 || ++tries > 8) { try { fully.bringToForeground(); } catch (e) {} return d2; }
+        return again();
+      });
+    }
+    return again();
+  });
+}
+function spPlayPause() {
+  if (!spReady()) { openSettings(); return; }
+  var st = sp.state, job;
+  if (st && st.is_playing) { st.is_playing = false; renderSpotify(); job = spApi('PUT', '/me/player/pause'); }
+  else if (st && st.device && st.device.is_active) { st.is_playing = true; sp.at = Date.now(); renderSpotify(); job = spApi('PUT', '/me/player/play'); }
+  else {
+    spMsg('Suche Abspielgerät …', true);
+    job = spFindDevice().then(function (d) {
+      if (!d) throw new Error('Kein Spotify-Gerät gefunden. Ist die Spotify-App auf dem Tablet geöffnet?');
+      return spApi('PUT', '/me/player', { device_ids: [d.id], play: true });
+    });
+  }
+  job.catch(function (e) { spMsg(e.message); }).then(function () { setTimeout(spPoll, 700); });
+}
+$('#spPlay').onclick = spPlayPause;
+$('#spNext').onclick = function () { if (spReady()) spApi('POST', '/me/player/next').catch(function (e) { spMsg(e.message); }).then(function () { setTimeout(spPoll, 700); }); };
+$('#spPrev').onclick = function () { if (spReady()) spApi('POST', '/me/player/previous').catch(function (e) { spMsg(e.message); }).then(function () { setTimeout(spPoll, 700); }); };
+bindSlider($('#spVol'), function (v) {
+  if (sp.state && sp.state.device) sp.state.device.volume_percent = v;
+  spApi('PUT', '/me/player/volume?volume_percent=' + v).catch(function (e) { spMsg(e.message); });
+});
+
+/* ---------- Einstellungen ---------- */
+function openSettings() {
+  var s = cfg.spotify, groups = hueGroupList(), plugs = plugEntries();
+  var p = $('#settings .panel');
+  p.innerHTML =
+    '<div class="panel-head"><h2 class="ph">Einstellungen</h2><button class="btn" data-close>Fertig</button></div>' +
+
+    '<h3>Philips Hue</h3>' +
+    '<div class="field"><label>IP-Adresse der Bridge</label><input type="text" id="sHueIp" value="' + esc(cfg.hue.ip) + '"></div>' +
+    '<div class="row"><button class="btn" id="sHuePair">' + (cfg.hue.key ? 'Neu verbinden' : 'Verbinden') + '</button>' +
+    '<span class="hint" id="sHueMsg">' + (cfg.hue.key ? 'Verbunden.' : 'Zuerst den runden Knopf auf der Bridge drücken, dann hier tippen.') + '</span></div>' +
+    (groups.length ? '<div class="hint">Räume auf der Startseite:</div><div class="checks">' + groups.map(function (g) {
+      return '<label class="chk"><input type="checkbox" data-grp="' + g.id + '"' + (groupShown(g) ? ' checked' : '') + '>' + esc(g.name) + (g.type === 'Zone' ? ' <span class="hint">(Zone)</span>' : '') + '</label>';
+    }).join('') + '</div>' : '') +
+
+    '<h3>Steckdosen</h3>' +
+    '<p class="hint">Haken = auf der Startseite zeigen. Name frei wählbar. Schloss = vor dem Schalten nachfragen.</p>' +
+    '<div class="plugset">' + plugs.map(function (x) {
+      var info = x.gen1 ? 'alt, ' + x.ip : x.ip + (x.online ? ' · ' + (x.on ? 'an' : 'aus') + (x.w != null ? ', ' + fmtW(x.w) : '') : ' · offline');
+      return '<input type="checkbox" data-show="' + x.key + '"' + (cfg.hidden[x.key] ? '' : ' checked') + '>' +
+        '<input type="text" data-name="' + x.key + '" value="' + esc(cfg.names[x.key] || '') + '" placeholder="' + esc(x.def + '  (' + info + ')') + '">' +
+        '<label class="lkc"><input type="checkbox" data-lock="' + x.key + '"' + (cfg.locked[x.key] ? ' checked' : '') + '>' + ICON.lock + '</label>';
+    }).join('') + '</div>' +
+    '<div class="row"><button class="btn" id="sScan">Netz nach Shellys durchsuchen</button><span class="hint" id="sScanMsg"></span></div>' +
+
+    '<h3>Spotify</h3>' +
+    '<p class="hint">Einmalig auf <b>developer.spotify.com/dashboard</b> eine App anlegen (API: „Web API“) und dort als Redirect URI genau diese Adresse eintragen:</p>' +
+    '<div class="code">' + esc(redirectUri()) + '</div>' +
+    '<div class="field"><label>Client-ID der Spotify-App</label><input type="text" id="sSpId" value="' + esc(s.clientId) + '"></div>' +
+    '<div class="row"><button class="btn pri" id="sSpLogin">Bei Spotify anmelden</button><span class="hint">' + (s.refresh ? 'Angemeldet.' : 'Nicht angemeldet.') + '</span></div>' +
+    '<div class="field"><label>Abspielgerät für „Play“, wenn gerade nichts läuft</label><div class="row" style="margin:0">' +
+    '<select id="sSpDev"><option value="">automatisch</option>' + (s.device ? '<option selected>' + esc(s.device) + '</option>' : '') + '</select>' +
+    '<button class="btn" id="sSpDevs">Geräte laden</button></div></div>' +
+
+    '<h3>Sichern &amp; übertragen</h3>' +
+    '<p class="hint">Namen und Auswahl als Text kopieren und auf einem anderen Gerät einfügen. Zugangsschlüssel sind nicht enthalten.</p>' +
+    '<div class="row"><button class="btn" id="sExport">Exportieren</button><button class="btn" id="sImport">Importieren</button></div>' +
+    '<textarea id="sJson" hidden></textarea>';
+
+  $('#sHueIp').onchange = function (e) { cfg.hue.ip = e.target.value.trim(); save(); huePoll(); };
+  $('#sHuePair').onclick = function () {
+    var msg = $('#sHueMsg'); msg.textContent = 'Verbinde …';
+    fetch('http://' + cfg.hue.ip + '/api', { method: 'POST', body: JSON.stringify({ devicetype: 'kuechen_panel#' + (window.fully ? 'tablet' : 'browser') }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j[0] && j[0].success) { cfg.hue.key = j[0].success.username; save(); msg.textContent = 'Verbunden.'; roomSig = null; huePoll(); }
+        else msg.textContent = (j[0] && j[0].error && j[0].error.type === 101) ? 'Knopf auf der Bridge wurde nicht gedrückt. Drücken und innerhalb von 30 Sekunden erneut tippen.' : 'Fehler: ' + JSON.stringify(j);
+      })
+      .catch(function () { msg.textContent = 'Bridge unter dieser IP nicht erreichbar.'; });
+  };
+  $$('[data-grp]', p).forEach(function (c) { c.onchange = function () { cfg.groups[c.getAttribute('data-grp')] = c.checked; save(); renderRooms(); }; });
+  $$('[data-show]', p).forEach(function (c) { c.onchange = function () { var k = c.getAttribute('data-show'); if (c.checked) delete cfg.hidden[k]; else cfg.hidden[k] = true; save(); renderPlugs(); }; });
+  $$('[data-lock]', p).forEach(function (c) { c.onchange = function () { var k = c.getAttribute('data-lock'); if (c.checked) cfg.locked[k] = true; else delete cfg.locked[k]; save(); renderPlugs(); }; });
+  $$('[data-name]', p).forEach(function (c) { c.onchange = function () { var k = c.getAttribute('data-name'), v = c.value.trim(); if (v) cfg.names[k] = v; else delete cfg.names[k]; save(); renderPlugs(); }; });
+  $('#sScan').onclick = function () {
+    var b = this, msg = $('#sScanMsg'); b.disabled = true;
+    scanShelly(function (n, f) { msg.textContent = n + ' / 254 geprüft, ' + f + ' gefunden'; }).then(function (found) {
+      found.forEach(function (ip) { if (cfg.shelly.indexOf(ip) < 0) cfg.shelly.push(ip); });
+      save(); syncDevices();
+      msg.textContent = found.length + ' Shellys gefunden. Liste wird gleich aktualisiert …';
+      setTimeout(function () { if (!$('#settings').hidden) openSettings(); }, 3000);
+    });
+  };
+  $('#sSpId').onchange = function (e) { cfg.spotify.clientId = e.target.value.trim(); save(); };
+  $('#sSpLogin').onclick = function () { cfg.spotify.clientId = $('#sSpId').value.trim(); save(); spLogin(); };
+  $('#sSpDev').onchange = function (e) { cfg.spotify.device = e.target.value; save(); };
+  $('#sSpDevs').onclick = function () {
+    spApi('GET', '/me/player/devices').then(function (r) {
+      var sel = $('#sSpDev'), names = ((r && r.devices) || []).map(function (d) { return d.name; });
+      if (cfg.spotify.device && names.indexOf(cfg.spotify.device) < 0) names.push(cfg.spotify.device);
+      sel.innerHTML = '<option value="">automatisch</option>' + names.map(function (n) { return '<option' + (n === cfg.spotify.device ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
+      if (!names.length) alert('Spotify meldet kein Gerät. Die Spotify-App auf dem Tablet öffnen und erneut laden.');
+    }).catch(function (e) { alert(e.message); });
+  };
+  $('#sExport').onclick = function () {
+    var t = $('#sJson'); t.hidden = false;
+    t.value = JSON.stringify({ hue: { ip: cfg.hue.ip }, shelly: cfg.shelly, gen1: cfg.gen1, names: cfg.names, hidden: cfg.hidden, locked: cfg.locked, groups: cfg.groups,
+      spotify: { clientId: cfg.spotify.clientId, device: cfg.spotify.device } });
+    t.select();
+  };
+  $('#sImport').onclick = function () {
+    var t = $('#sJson');
+    if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.placeholder = 'Exportierten Text hier einfügen und erneut auf „Importieren“ tippen.'; t.focus(); return; }
+    try {
+      var j = JSON.parse(t.value);
+      ['shelly', 'gen1', 'names', 'hidden', 'locked', 'groups'].forEach(function (k) { if (j[k]) cfg[k] = j[k]; });
+      if (j.hue && j.hue.ip) cfg.hue.ip = j.hue.ip;
+      if (j.spotify) { if (j.spotify.clientId) cfg.spotify.clientId = j.spotify.clientId; if (j.spotify.device != null) cfg.spotify.device = j.spotify.device; }
+      save(); syncDevices(); roomSig = null; renderRooms(); renderPlugs(); openSettings();
+    } catch (e) { alert('Der Text ist kein gültiger Export.'); }
+  };
+  $('#settings').hidden = false;
+}
+
+/* ---------- Overlays ---------- */
+document.addEventListener('click', function (e) {
+  if (e.target.closest('[data-open-settings]')) { openSettings(); return; }
+  var ov = e.target.classList.contains('overlay') ? e.target : (e.target.closest('[data-close]') && e.target.closest('.overlay'));
+  if (ov) { ov.hidden = true; if (ov.id === 'sheet') sheetG = null; roomSig = null; renderRooms(); renderPlugs(); }
+});
+$('#gear').onclick = openSettings;
+
+/* ---------- Start ---------- */
+tick(); setInterval(tick, 5000);
+syncDevices(); renderPlugs(); renderRooms(); renderSpotify();
+huePoll();
+setInterval(function () { if (!document.hidden) huePoll(); }, 2500);
+setInterval(function () { Object.keys(devs).forEach(function (ip) { if (devs[ip].online) devs[ip].refresh(); }); }, 60000);
+spHandleRedirect().then(spPoll);
+setInterval(function () { if (!document.hidden) spPoll(); }, 3000);
+setInterval(renderProgress, 1000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { huePoll(); spPoll(); } });
+</script>
+</body>
+</html>
