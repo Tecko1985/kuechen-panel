@@ -85,7 +85,9 @@ h2{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:0}
 .msearch{font-size:19px!important;padding:14px 16px!important;flex:1}
 input[type=search]{width:100%;background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:12px;font:inherit;-webkit-user-select:text;user-select:text;-webkit-appearance:none;appearance:none}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
-.mtile{display:block;min-width:0}
+.mtile{display:block;min-width:0;position:relative}
+.pin{position:absolute;top:8px;right:8px;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.92);color:#9a9ca1;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.pin.on{background:var(--ink);color:#ffc531}
 .mtile .im,.mrow .im{background:#e3e0d9 center/cover no-repeat;border-radius:14px}
 .mtile .im{padding-top:100%;box-shadow:var(--sh)}
 .mtile.round .im{border-radius:50%}
@@ -239,7 +241,7 @@ var DEF = {
   hue: { ip: '192.168.178.160', key: '' },
   shelly: ['23','26','32','84','101','114','121','148','156','158','161','162','185','186','187','189','190','191'].map(function (x) { return '192.168.178.' + x; }),
   gen1: ['192.168.178.24'],
-  names: {}, hidden: {}, locked: {}, groups: {},
+  names: {}, hidden: {}, locked: {}, groups: {}, pins: [],
   spotify: { clientId: '3fa23655fe1340f6bc6fc50198b614bf', refresh: '', access: '', exp: 0, device: '' },
   client: ''
 };
@@ -1071,9 +1073,25 @@ var MTABS = [['search', 'Suche'], ['playlists', 'Playlists'], ['albums', 'Alben'
 function spHasLib() { return /user-library-read/.test(cfg.spotify.scope || ''); }
 function imgOf(o) { var im = (o && (o.images || (o.album && o.album.images))) || []; return im.length ? im[im.length > 1 ? 1 : 0].url : ''; }
 function bg(u) { return u ? ' style="background-image:url(&quot;' + esc(u) + '&quot;)"' : ''; }
+var STAR = '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor"/></svg>';
+function isPinned(uri) { return (cfg.pins || []).some(function (x) { return x.uri === uri; }); }
+function tileHtml(uri, name, sub, img, round) {
+  var pin = /^spotify:(playlist|album|artist|show):/.test(uri);
+  return '<button class="mtile' + (round ? ' round' : '') + '" data-ctx="' + esc(uri) + '" data-name="' + esc(name) + '" data-sub="' + esc(sub || '') + '" data-img="' + esc(img || '') + '"' + (round ? ' data-round="1"' : '') + '>' +
+    '<div class="im"' + bg(img) + '></div><b>' + esc(name) + '</b><small>' + esc(sub || '') + '</small>' +
+    (pin ? '<span class="pin' + (isPinned(uri) ? ' on' : '') + '" data-pin role="button" aria-label="Merken">' + STAR + '</span>' : '') + '</button>';
+}
 function mTile(o, sub, round) {
   if (!o) return '';
-  return '<button class="mtile' + (round ? ' round' : '') + '" data-ctx="' + esc(o.uri) + '"><div class="im"' + bg(imgOf(o)) + '></div><b>' + esc(o.name) + '</b><small>' + esc(sub || '') + '</small></button>';
+  return tileHtml(o.uri, o.name, sub, imgOf(o), round);
+}
+function togglePin(tile) {
+  var uri = tile.getAttribute('data-ctx');
+  if (isPinned(uri)) cfg.pins = cfg.pins.filter(function (x) { return x.uri !== uri; });
+  else (cfg.pins = cfg.pins || []).unshift({ uri: uri, name: tile.getAttribute('data-name'), sub: tile.getAttribute('data-sub'), img: tile.getAttribute('data-img'), round: !!tile.getAttribute('data-round') });
+  save();
+  $$('#music .mtile').forEach(function (t) { var pn = $('.pin', t); if (pn) pn.classList.toggle('on', isPinned(t.getAttribute('data-ctx'))); });
+  toast(isPinned(uri) ? 'Gemerkt, steht jetzt oben bei „Playlists“.' : 'Nicht mehr gemerkt.', 3000);
 }
 function mRow(t, list, i) {
   if (!t) return '';
@@ -1122,7 +1140,7 @@ function mLoad() {
   }
   if (tab === 'search') {
     var q = mus.q.trim();
-    if (!q) { done('<div class="hint">Suchbegriff eingeben.</div>'); return; }
+    if (!q) { done('<div class="hint">Suchbegriff eingeben. Playlists von Spotify (z. B. „This Is …“) hier suchen und mit dem Stern merken, dann stehen sie bei „Playlists“.</div>'); return; }
     out.innerHTML = '<div class="hint">Suche …</div>';
     spApi('GET', '/search?' + new URLSearchParams({ q: q, type: 'track,artist,album,playlist', limit: '10' })).then(function (r) {
       r = r || {};
@@ -1142,7 +1160,9 @@ function mLoad() {
   if (tab === 'playlists') {
     spAll('/me/playlists?limit=50', 1000, my).then(function (r) {
       var it = r.items.filter(Boolean);
-      done('<div class="mgrid">' + '<button class="mtile" data-mtab="liked"><div class="im" style="background:linear-gradient(135deg,#5b3fd6,#a7c7e7)"></div><b>Lieblingssongs</b><small>deine gespeicherten Songs</small></button>' +
+      var pins = cfg.pins || [];
+      done((pins.length ? '<div class="msec">Gemerkt</div><div class="mgrid">' + pins.map(function (x) { return tileHtml(x.uri, x.name, x.sub, x.img, x.round); }).join('') + '</div><div class="msec">Deine Playlists</div>' : '') +
+        '<div class="mgrid">' + '<button class="mtile" data-mtab="liked"><div class="im" style="background:linear-gradient(135deg,#5b3fd6,#a7c7e7)"></div><b>Lieblingssongs</b><small>deine gespeicherten Songs</small></button>' +
         it.map(function (a) { return mTile(a, a.owner && a.owner.display_name); }).join('') + '</div>');
     }).catch(fail);
   } else if (tab === 'albums') {
@@ -1211,6 +1231,7 @@ $('#music').addEventListener('click', function (e) {
   if (e.target.closest('[data-retry]')) { mLoad(); return; }
   var mo = e.target.closest('[data-more]');
   if (mo) { mo.disabled = true; mo.textContent = 'Lade …'; mLiked(mus.seq, 2).catch(function (x) { mo.disabled = false; mo.textContent = 'Weitere Songs laden'; toast(x.message); }); return; }
+  if (e.target.closest('[data-pin]')) { togglePin(e.target.closest('.mtile')); return; }
   var c = e.target.closest('[data-ctx]');
   if (c) { $('#music').hidden = true; spPlayBody({ context_uri: c.getAttribute('data-ctx') }); return; }
   var r = e.target.closest('[data-list]');
@@ -1308,7 +1329,7 @@ function openSettings() {
   };
   $('#sExport').onclick = function () {
     var t = $('#sJson'); t.hidden = false;
-    t.value = JSON.stringify({ hue: { ip: cfg.hue.ip }, shelly: cfg.shelly, gen1: cfg.gen1, names: cfg.names, hidden: cfg.hidden, locked: cfg.locked, groups: cfg.groups,
+    t.value = JSON.stringify({ hue: { ip: cfg.hue.ip }, shelly: cfg.shelly, gen1: cfg.gen1, names: cfg.names, hidden: cfg.hidden, locked: cfg.locked, groups: cfg.groups, pins: cfg.pins,
       spotify: { clientId: cfg.spotify.clientId, device: cfg.spotify.device } });
     t.select();
   };
@@ -1317,7 +1338,7 @@ function openSettings() {
     if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.placeholder = 'Exportierten Text hier einfügen und erneut auf „Importieren“ tippen.'; t.focus(); return; }
     try {
       var j = JSON.parse(t.value);
-      ['shelly', 'gen1', 'names', 'hidden', 'locked', 'groups'].forEach(function (k) { if (j[k]) cfg[k] = j[k]; });
+      ['shelly', 'gen1', 'names', 'hidden', 'locked', 'groups', 'pins'].forEach(function (k) { if (j[k]) cfg[k] = j[k]; });
       if (j.hue && j.hue.ip) cfg.hue.ip = j.hue.ip;
       if (j.spotify) { if (j.spotify.clientId) cfg.spotify.clientId = j.spotify.clientId; if (j.spotify.device != null) cfg.spotify.device = j.spotify.device; }
       save(); syncDevices(); roomSig = null; renderRooms(); renderPlugs(); openSettings();
