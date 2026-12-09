@@ -186,6 +186,21 @@ textarea{min-height:120px;font-size:13px;font-family:ui-monospace,Consolas,monos
 .plugset{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center}
 .plugset .lkc{display:flex;align-items:center;gap:4px;color:var(--mut)}
 input[type=checkbox]{width:22px;height:22px;accent-color:#1f9d55}
+
+/* Querformat-Tablet: alles auf einen Bildschirm, nur die Spalten scrollen einzeln */
+@media (min-width:1051px) and (min-height:600px){
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column}
+main{flex:1;min-height:0;align-items:stretch;padding-bottom:22px}
+main>section:not(.music){min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -10px;padding:0 10px 30px}
+main>section::-webkit-scrollbar{display:none}
+main>section:not(.music) .sh{position:sticky;top:0;z-index:3;background:var(--bg);margin:0 -10px 10px;padding:0 14px 4px}
+.plugsec{-webkit-mask-image:linear-gradient(#000 calc(100% - 46px),transparent);mask-image:linear-gradient(#000 calc(100% - 46px),transparent)}
+.plugsec.end{-webkit-mask-image:none;mask-image:none}
+.music{display:flex;flex-direction:column}
+.music .cover{padding-top:0;width:min(100%,calc(100vh - 530px));aspect-ratio:1/1;align-self:center;flex:none}
+.music .track{margin-top:auto}
+}
 </style>
 </head>
 <body>
@@ -222,7 +237,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1f9d55}
     <div class="rooms" id="rooms"></div>
   </section>
 
-  <section>
+  <section class="plugsec" id="plugsec">
     <div class="sh"><h2>Steckdosen</h2><span class="sum" id="plugSum"></span></div>
     <div class="plugs" id="plugs"></div>
   </section>
@@ -1311,6 +1326,12 @@ bindSlider($('#spVol'), function (v) {
   if (sp.state && sp.state.device) sp.state.device.volume_percent = v;
   spApi('PUT', '/me/player/volume?volume_percent=' + v).catch(function (e) { spMsg(e.message); });
 });
+
+// Steckdosen-Spalte: unten ausblenden, solange darunter noch mehr kommt
+function plugFade() { var s = $('#plugsec'); s.classList.toggle('end', s.scrollTop + s.clientHeight >= s.scrollHeight - 4); }
+$('#plugsec').addEventListener('scroll', plugFade, { passive: true });
+window.addEventListener('resize', plugFade);
+setInterval(plugFade, 1500);
 
 /* ---------- Einstellungen ---------- */
 function openSettings() {
