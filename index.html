@@ -171,7 +171,7 @@ var DEF = {
   shelly: ['23','26','32','84','101','114','121','148','156','158','161','162','185','186','187','189','190','191'].map(function (x) { return '192.168.178.' + x; }),
   gen1: ['192.168.178.24'],
   names: {}, hidden: {}, locked: {}, groups: {},
-  spotify: { clientId: '', refresh: '', access: '', exp: 0, device: '' },
+  spotify: { clientId: '3fa23655fe1340f6bc6fc50198b614bf', refresh: '', access: '', exp: 0, device: '' },
   client: ''
 };
 // Namen und Räume aus der Shelly-App (Stand 09.12.2026), Schlüssel = MAC:Kanal
@@ -215,6 +215,7 @@ function loadCfg() {
     if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && c[k] && typeof c[k] === 'object') Object.assign(o[k], c[k]);
     else o[k] = c[k];
   });
+  if (!o.spotify.clientId) o.spotify.clientId = DEF.spotify.clientId;
   if (!o.client) o.client = Math.random().toString(36).slice(2, 8);
   return o;
 }
