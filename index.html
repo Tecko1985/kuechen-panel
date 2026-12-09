@@ -88,7 +88,8 @@ input[type=search]{width:100%;background:#fff;border:1px solid var(--line);color
 .mtile{display:block;min-width:0;position:relative}
 .pin{position:absolute;top:8px;right:8px;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.92);color:#9a9ca1;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .pin.on{background:var(--ink);color:#ffc531}
-.mtile .im,.mrow .im{background:#e3e0d9 center/cover no-repeat;border-radius:14px}
+.mtile .im,.mrow .im{background:#e3e0d9 center/cover no-repeat;border-radius:14px;position:relative;overflow:hidden}
+.im img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .mtile .im{padding-top:100%;box-shadow:var(--sh)}
 .mtile.round .im{border-radius:50%}
 .mtile b,.mrow b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -902,7 +903,7 @@ function spHandleRedirect() {
   history.replaceState(null, '', location.pathname);
   if (err) { spMsg('Spotify-Anmeldung abgebrochen'); toast('Spotify-Anmeldung abgebrochen (' + err + ')', 12000); return Promise.resolve(); }
   return spTokenCall({ grant_type: 'authorization_code', code: code, redirect_uri: redirectUri(), client_id: cfg.spotify.clientId, code_verifier: localStorage.getItem(KEY + '.pkce') || '' })
-    .then(function (j) { spStore(j); localStorage.removeItem(KEY + '.pkce'); spMsg('Spotify ist verbunden.', true); toast('Spotify ist verbunden.'); })
+    .then(function (j) { spStore(j); localStorage.removeItem(KEY + '.pkce'); mcClear(); mus.sc = {}; spMsg('Spotify ist verbunden.', true); toast('Spotify ist verbunden.'); })
     .catch(function (e) { spMsg('Spotify-Anmeldung fehlgeschlagen: ' + e.message); toast('Spotify-Anmeldung fehlgeschlagen: ' + e.message, 15000); });
 }
 var spRefreshing = null;
@@ -1068,23 +1069,22 @@ $('#sheet').addEventListener('click', function (e) {
     .catch(function (x) { spMsg(x.message); }).then(function () { setTimeout(spPoll, 1200); });
 });
 /* ---------- Musik: Suche & Bibliothek ---------- */
-var mus = { tab: 'search', q: '', timer: 0, seq: 0 };
+var mus = { tab: 'search', q: '', timer: 0, seq: 0, sc: {} };
 var MTABS = [['search', 'Suche'], ['playlists', 'Playlists'], ['albums', 'Alben'], ['liked', 'Lieblingssongs'], ['recent', 'Zuletzt gehört']];
 function spHasLib() { return /user-library-read/.test(cfg.spotify.scope || ''); }
-function imgOf(o) { var im = (o && (o.images || (o.album && o.album.images))) || []; return im.length ? im[im.length > 1 ? 1 : 0].url : ''; }
-function bg(u) { return u ? ' style="background-image:url(&quot;' + esc(u) + '&quot;)"' : ''; }
+function imgOf(o, small) { var im = (o && (o.images || (o.album && o.album.images))) || []; if (!im.length) return ''; return (small ? im[im.length - 1] : im[im.length > 1 ? 1 : 0]).url; }
+// Bilder erst laden, wenn sie in Sichtweite kommen (spart bei 1000 Playlists viel Zeit)
+function bg(u) { return u ? '<img loading="lazy" decoding="async" alt="" onerror="this.remove()" src="' + esc(u) + '">' : ''; }
 var STAR = '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor"/></svg>';
 function isPinned(uri) { return (cfg.pins || []).some(function (x) { return x.uri === uri; }); }
 function tileHtml(uri, name, sub, img, round) {
   var pin = /^spotify:(playlist|album|artist|show):/.test(uri);
   return '<button class="mtile' + (round ? ' round' : '') + '" data-ctx="' + esc(uri) + '" data-name="' + esc(name) + '" data-sub="' + esc(sub || '') + '" data-img="' + esc(img || '') + '"' + (round ? ' data-round="1"' : '') + '>' +
-    '<div class="im"' + bg(img) + '></div><b>' + esc(name) + '</b><small>' + esc(sub || '') + '</small>' +
+    '<div class="im">' + bg(img) + '</div><b>' + esc(name) + '</b><small>' + esc(sub || '') + '</small>' +
     (pin ? '<span class="pin' + (isPinned(uri) ? ' on' : '') + '" data-pin role="button" aria-label="Merken">' + STAR + '</span>' : '') + '</button>';
 }
-function mTile(o, sub, round) {
-  if (!o) return '';
-  return tileHtml(o.uri, o.name, sub, imgOf(o), round);
-}
+function cTile(x) { return x ? tileHtml(x.uri, x.name, x.sub, x.img, x.round) : ''; }
+function mTile(o, sub, round) { return o ? cTile(ctxOf(o, sub, round)) : ''; }
 function togglePin(tile) {
   var uri = tile.getAttribute('data-ctx');
   if (isPinned(uri)) cfg.pins = cfg.pins.filter(function (x) { return x.uri !== uri; });
@@ -1093,13 +1093,21 @@ function togglePin(tile) {
   $$('#music .mtile').forEach(function (t) { var pn = $('.pin', t); if (pn) pn.classList.toggle('on', isPinned(t.getAttribute('data-ctx'))); });
   toast(isPinned(uri) ? 'Gemerkt, steht jetzt oben bei „Playlists“.' : 'Nicht mehr gemerkt.', 3000);
 }
-function mRow(t, list, i) {
-  if (!t) return '';
-  return '<button class="mrow" data-list="' + list + '" data-i="' + i + '"><div class="im"' + bg(imgOf(t)) + '></div><span><b>' + esc(t.name) + '</b><small>' +
-    esc((t.artists || []).map(function (a) { return a.name; }).join(', ')) + '</small></span></button>';
-}
 var mLists = {};
 function artistsOf(o) { return (o.artists || []).map(function (a) { return a.name; }).join(', '); }
+// Schlanke Einträge: nur was die Anzeige braucht, damit der Zwischenspeicher klein bleibt
+function trk(t) { return t && t.uri ? { uri: t.uri, name: t.name, sub: artistsOf(t), img: imgOf(t, true) } : null; }
+function ctxOf(o, sub, round) { return { uri: o.uri, name: o.name, sub: sub || '', img: imgOf(o), round: !!round }; }
+function mRow(t, list, i) {
+  if (!t) return '';
+  return '<button class="mrow" data-list="' + list + '" data-i="' + i + '"><div class="im">' + bg(t.img) + '</div><span><b>' + esc(t.name) + '</b><small>' + esc(t.sub || '') + '</small></span></button>';
+}
+/* Zwischenspeicher: Bibliothek sofort zeigen, im Hintergrund auffrischen */
+var MC_KEY = KEY + '.mc', mCache = {};
+try { mCache = JSON.parse(localStorage.getItem(MC_KEY)) || {}; } catch (e) { mCache = {}; }
+function mcSet(k, v) { mCache[k] = v; try { localStorage.setItem(MC_KEY, JSON.stringify(mCache)); } catch (e) {} }
+function mcClear() { mCache = {}; try { localStorage.removeItem(MC_KEY); } catch (e) {} }
+function mcFresh(k, ms) { return mCache[k] && Date.now() - mCache[k].t < ms; }
 function openMusic(tab) {
   if (!spReady()) { openSettings(); return; }
   if (tab) mus.tab = tab;
@@ -1115,17 +1123,34 @@ function openMusic(tab) {
     var typed = function () {
       if (inp.value === mus.q) return;
       mus.q = inp.value; clearTimeout(mus.timer);
-      if (mus.q.trim()) $('#mres').innerHTML = '<div class="hint">Suche …</div>';
-      mus.timer = setTimeout(mLoad, 500);
+      if (mus.q.trim() && !mus.sc[mus.q.trim().toLowerCase()]) $('#mres').innerHTML = '<div class="hint">Suche …</div>';
+      mus.timer = setTimeout(mLoad, 350);
     };
     ['input', 'keyup', 'change', 'compositionend'].forEach(function (ev) { inp.addEventListener(ev, typed); });
     clearInterval(mus.watch);
-    mus.watch = setInterval(function () { if (!document.body.contains(inp) || $('#music').hidden) clearInterval(mus.watch); else typed(); }, 700);
+    mus.watch = setInterval(function () { if (!document.body.contains(inp) || $('#music').hidden) clearInterval(mus.watch); else typed(); }, 400);
     $('#mform').onsubmit = function (e) { e.preventDefault(); mus.q = inp.value; clearTimeout(mus.timer); inp.blur(); mLoad(); };
     if (!mus.q) setTimeout(function () { inp.focus(); }, 50);
   }
   mLoad();
 }
+function mSearchHtml(r) {
+  var h = '';
+  if (r.tr.length) h += '<div class="msec">Songs</div><div class="mrows">' + r.tr.map(function (t, i) { return mRow(t, 's', i); }).join('') + '</div>';
+  if (r.ar.length) h += '<div class="msec">Künstler</div><div class="mgrid">' + r.ar.map(cTile).join('') + '</div>';
+  if (r.al.length) h += '<div class="msec">Alben</div><div class="mgrid">' + r.al.map(cTile).join('') + '</div>';
+  if (r.pl.length) h += '<div class="msec">Playlists</div><div class="mgrid">' + r.pl.map(cTile).join('') + '</div>';
+  return h || '<div class="hint">Nichts gefunden.</div>';
+}
+function mLibHtml(tab, items, more) {
+  var tail = more ? '<div class="hint" style="text-align:center;margin-top:14px">' + esc(more) + '</div>' : '';
+  if (tab === 'albums') return (items.length ? '<div class="mgrid">' + items.map(cTile).join('') + '</div>' : '<div class="hint">Keine gespeicherten Alben.</div>') + tail;
+  var pins = cfg.pins || [];
+  return (pins.length ? '<div class="msec">Gemerkt</div><div class="mgrid">' + pins.map(cTile).join('') + '</div><div class="msec">Deine Playlists</div>' : '') +
+    '<div class="mgrid">' + '<button class="mtile" data-mtab="liked"><div class="im" style="background:linear-gradient(135deg,#5b3fd6,#a7c7e7)"></div><b>Lieblingssongs</b><small>deine gespeicherten Songs</small></button>' +
+    items.map(cTile).join('') + '</div>' + tail;
+}
+function mRowsHtml(list, key, empty) { return list.length ? '<div class="mrows">' + list.map(function (t, i) { return mRow(t, key, i); }).join('') + '</div>' : '<div class="hint">' + empty + '</div>'; }
 function mLoad() {
   var out = $('#mres'), my = ++mus.seq, tab = mus.tab;
   if (!out) return;
@@ -1139,81 +1164,115 @@ function mLoad() {
     return;
   }
   if (tab === 'search') {
-    var q = mus.q.trim();
+    var q = mus.q.trim(), key = q.toLowerCase();
     if (!q) { done('<div class="hint">Suchbegriff eingeben. Playlists von Spotify (z. B. „This Is …“) hier suchen und mit dem Stern merken, dann stehen sie bei „Playlists“.</div>'); return; }
+    var hit = mus.sc[key];
+    if (hit && Date.now() - hit.t < 600000) { mLists.s = hit.tr; done(mSearchHtml(hit)); return; }
     out.innerHTML = '<div class="hint">Suche …</div>';
     spApi('GET', '/search?' + new URLSearchParams({ q: q, type: 'track,artist,album,playlist', limit: '10' })).then(function (r) {
       r = r || {};
-      var tr = ((r.tracks || {}).items || []).filter(Boolean), ar = ((r.artists || {}).items || []).filter(Boolean),
-        al = ((r.albums || {}).items || []).filter(Boolean), pl = ((r.playlists || {}).items || []).filter(Boolean);
-      mLists.s = tr;
-      var h = '';
-      if (tr.length) h += '<div class="msec">Songs</div><div class="mrows">' + tr.map(function (t, i) { return mRow(t, 's', i); }).join('') + '</div>';
-      if (ar.length) h += '<div class="msec">Künstler</div><div class="mgrid">' + ar.map(function (a) { return mTile(a, 'Künstler', true); }).join('') + '</div>';
-      if (al.length) h += '<div class="msec">Alben</div><div class="mgrid">' + al.map(function (a) { return mTile(a, artistsOf(a)); }).join('') + '</div>';
-      if (pl.length) h += '<div class="msec">Playlists</div><div class="mgrid">' + pl.map(function (a) { return mTile(a, a.owner && a.owner.display_name); }).join('') + '</div>';
-      done(h || '<div class="hint">Nichts gefunden.</div>');
+      function its(x) { return ((r[x] || {}).items || []).filter(function (o) { return o && o.uri; }); }
+      var res = { t: Date.now(),
+        tr: its('tracks').map(trk),
+        ar: its('artists').map(function (a) { return ctxOf(a, 'Künstler', true); }),
+        al: its('albums').map(function (a) { return ctxOf(a, artistsOf(a)); }),
+        pl: its('playlists').map(function (a) { return ctxOf(a, a.owner && a.owner.display_name); }) };
+      if (Object.keys(mus.sc).length > 40) mus.sc = {};
+      mus.sc[key] = res;
+      if (my === mus.seq) mLists.s = res.tr;
+      done(mSearchHtml(res));
     }).catch(fail);
     return;
   }
-  out.innerHTML = '<div class="hint">Lade …</div>';
-  if (tab === 'playlists') {
-    spAll('/me/playlists?limit=50', 1000, my).then(function (r) {
-      var it = r.items.filter(Boolean);
-      var pins = cfg.pins || [];
-      done((pins.length ? '<div class="msec">Gemerkt</div><div class="mgrid">' + pins.map(function (x) { return tileHtml(x.uri, x.name, x.sub, x.img, x.round); }).join('') + '</div><div class="msec">Deine Playlists</div>' : '') +
-        '<div class="mgrid">' + '<button class="mtile" data-mtab="liked"><div class="im" style="background:linear-gradient(135deg,#5b3fd6,#a7c7e7)"></div><b>Lieblingssongs</b><small>deine gespeicherten Songs</small></button>' +
-        it.map(function (a) { return mTile(a, a.owner && a.owner.display_name); }).join('') + '</div>');
-    }).catch(fail);
-  } else if (tab === 'albums') {
-    spAll('/me/albums?limit=50', 1000, my).then(function (r) {
-      var it = r.items.map(function (x) { return x && x.album; }).filter(Boolean);
-      done(it.length ? '<div class="mgrid">' + it.map(function (a) { return mTile(a, artistsOf(a)); }).join('') + '</div>' : '<div class="hint">Keine gespeicherten Alben.</div>');
-    }).catch(fail);
+  if (tab === 'playlists' || tab === 'albums') {
+    var c = mCache[tab];
+    if (c) done(mLibHtml(tab, c.items));
+    else out.innerHTML = '<div class="hint">Lade …</div>';
+    if (c && mcFresh(tab, 60000)) return;
+    var shown = c ? JSON.stringify(c.items) : '';
+    mFetchLib(tab, function (part, total) { if (!c) done(mLibHtml(tab, part, 'Lade weitere … ' + part.length + ' von ' + total)); })
+      .then(function (items) { if (JSON.stringify(items) !== shown) done(mLibHtml(tab, items)); })
+      .catch(function (e) { if (!c) fail(e); });
   } else if (tab === 'liked') {
-    mLists.l = []; mus.likedNext = '/me/tracks?limit=50'; mus.likedTotal = 0;
-    mLiked(my, 2).catch(fail);
+    var lc = mCache.liked;
+    mus.likedTotal = lc ? lc.total : 0;
+    mLists.l = lc ? lc.items.slice() : []; mus.likedOff = mLists.l.length;
+    if (lc) mLikedRender(); else out.innerHTML = '<div class="hint">Lade …</div>';
+    if (!lc || !mcFresh('liked', 60000)) mLiked(my, 0, 100, !!lc).catch(function (e) { if (!lc) fail(e); });
   } else if (tab === 'recent') {
+    var rc = mCache.recent;
+    if (rc) { mLists.r = rc.items; done(mRowsHtml(rc.items, 'r', 'Noch nichts gehört.')); } else out.innerHTML = '<div class="hint">Lade …</div>';
+    if (rc && mcFresh('recent', 30000)) return;
     spApi('GET', '/me/player/recently-played?limit=50').then(function (r) {
-      var seen = {}, it = ((r && r.items) || []).map(function (x) { return x.track; }).filter(function (t) { if (!t || seen[t.id]) return false; seen[t.id] = 1; return true; });
+      var seen = {}, it = ((r && r.items) || []).map(function (x) { return trk(x && x.track); }).filter(function (t) { if (!t || seen[t.uri]) return false; seen[t.uri] = 1; return true; });
+      var same = rc && JSON.stringify(rc.items) === JSON.stringify(it);
+      mcSet('recent', { t: Date.now(), items: it });
+      if (same || my !== mus.seq) return;
       mLists.r = it;
-      done(it.length ? '<div class="mrows">' + it.map(function (t, i) { return mRow(t, 'r', i); }).join('') + '</div>' : '<div class="hint">Noch nichts gehört.</div>');
-    }).catch(fail);
+      done(mRowsHtml(it, 'r', 'Noch nichts gehört.'));
+    }).catch(function (e) { if (!rc) fail(e); });
   }
 }
-// Alle Seiten einer Spotify-Liste holen (folgt "next"), Zwischenstand wird angezeigt
-function spAll(path, max, my) {
-  var items = [];
-  function page(p) {
-    return spApi('GET', p).then(function (r) {
-      items = items.concat((r && r.items) || []);
-      var next = r && r.next ? r.next.replace('https://api.spotify.com/v1', '') : null;
-      if (next && items.length < max && my === mus.seq) {
-        if ($('#mres')) $('#mres').innerHTML = '<div class="hint">Lade … ' + items.length + (r.total ? ' von ' + r.total : '') + '</div>';
-        return page(next);
-      }
-      return { items: items, total: (r && r.total) || items.length };
-    });
-  }
-  return page(path);
+// Playlists/Alben vollständig holen und zwischenspeichern
+function mFetchLib(tab, onPart) {
+  var conv = tab === 'playlists' ? function (a) { return a && a.uri ? ctxOf(a, a.owner && a.owner.display_name) : null; }
+    : function (x) { var a = x && x.album; return a && a.uri ? ctxOf(a, artistsOf(a)) : null; };
+  return spAll(tab === 'playlists' ? '/me/playlists?limit=50' : '/me/albums?limit=50', 1000, onPart && function (part, total) { onPart(part.map(conv).filter(Boolean), total); })
+    .then(function (all) { var items = all.map(conv).filter(Boolean); mcSet(tab, { t: Date.now(), items: items }); return items; });
 }
-// Lieblingssongs: in Blöcken von 50 laden, "Mehr laden" holt die nächsten
-function mLiked(my, pages) {
-  if (!mus.likedNext) return Promise.resolve();
-  return spApi('GET', mus.likedNext).then(function (r) {
-    if (my !== mus.seq) return;
-    var it = ((r && r.items) || []).map(function (x) { return x && x.track; }).filter(Boolean);
-    mLists.l = mLists.l.concat(it);
-    mus.likedTotal = (r && r.total) || mLists.l.length;
-    mus.likedNext = r && r.next ? r.next.replace('https://api.spotify.com/v1', '') : null;
-    if (pages > 1 && mus.likedNext) return mLiked(my, pages - 1);
-    var l = mLists.l, out = $('#mres'); if (!out) return;
-    out.innerHTML = l.length ? '<div class="row"><button class="btn pri" data-list="l" data-i="0">Alle abspielen</button><button class="btn" data-list="l" data-shuffle>Zufällig</button>' +
-      '<span class="hint">' + l.length + ' von ' + mus.likedTotal + ' Songs geladen</span></div>' +
-      '<div class="mrows">' + l.map(function (t, i) { return mRow(t, 'l', i); }).join('') + '</div>' +
-      (mus.likedNext ? '<div class="row" style="justify-content:center"><button class="btn" data-more>Weitere Songs laden</button></div>' : '') : '<div class="hint">Keine Lieblingssongs.</div>';
+// Alle Seiten einer Spotify-Liste holen: erste Seite, dann die übrigen parallel (4 gleichzeitig)
+function spAll(path, max, onPart) {
+  var sep = path.indexOf('?') < 0 ? '?' : '&';
+  return spApi('GET', path).then(function (r) {
+    var first = (r && r.items) || [], total = Math.min((r && r.total) || first.length, max);
+    if (!r || !r.next || first.length >= total) return first;
+    if (onPart) onPart(first, total);
+    var offs = [], res = [], idx = 0;
+    for (var o = 50; o < total; o += 50) offs.push(o);
+    function worker() {
+      if (idx >= offs.length) return Promise.resolve();
+      var i = idx++;
+      return spApi('GET', path + sep + 'offset=' + offs[i]).then(function (p) { res[i] = (p && p.items) || []; return worker(); });
+    }
+    return Promise.all([worker(), worker(), worker(), worker()]).then(function () { return first.concat.apply(first, res); });
   });
 }
+// Lieblingssongs: Blöcke von 50 parallel laden; die ersten 100 werden zwischengespeichert
+function mLiked(my, start, n, quiet) {
+  var offs = [];
+  for (var o = start; o < start + n && (!mus.likedTotal || o < mus.likedTotal || start === 0); o += 50) offs.push(o);
+  if (!offs.length) return Promise.resolve();
+  return Promise.all(offs.map(function (o) { return spApi('GET', '/me/tracks?limit=50&offset=' + o); })).then(function (rs) {
+    var it = [];
+    rs.forEach(function (r) { if (r && r.total != null) mus.likedTotal = r.total; ((r && r.items) || []).forEach(function (x) { var t = trk(x && x.track); if (t) it.push(t); }); });
+    if (start === 0) {
+      var same = mCache.liked && JSON.stringify(mCache.liked.items) === JSON.stringify(it);
+      mcSet('liked', { t: Date.now(), items: it, total: mus.likedTotal });
+      if (my !== mus.seq || (quiet && (same || mLists.l.length > it.length))) return;
+      mLists.l = it;
+    } else {
+      if (my !== mus.seq) return;
+      mLists.l = mLists.l.concat(it);
+    }
+    mus.likedOff = start + offs.length * 50;
+    mLikedRender();
+  });
+}
+function mLikedRender() {
+  var l = mLists.l, out = $('#mres'); if (!out) return;
+  var more = mus.likedOff < mus.likedTotal;
+  out.innerHTML = l.length ? '<div class="row"><button class="btn pri" data-list="l" data-i="0">Alle abspielen</button><button class="btn" data-list="l" data-shuffle>Zufällig</button>' +
+    '<span class="hint">' + l.length + ' von ' + (mus.likedTotal || l.length) + ' Songs geladen</span></div>' +
+    mRowsHtml(l, 'l', '') +
+    (more ? '<div class="row" style="justify-content:center"><button class="btn" data-more>Weitere Songs laden</button></div>' : '') : '<div class="hint">Keine Lieblingssongs.</div>';
+}
+// Bibliothek im Hintergrund vorladen, damit der erste Blick sofort da ist
+function mPrefetch() {
+  if (!spReady() || !spHasLib() || document.hidden) return;
+  ['playlists', 'albums'].forEach(function (t, k) { if (!mcFresh(t, 1800000)) setTimeout(function () { mFetchLib(t).catch(function () {}); }, k * 4000); });
+}
+setTimeout(mPrefetch, 8000);
+setInterval(mPrefetch, 1800000);
 function spPlayBody(body, shuffle) {
   var st = sp.state, dev = st && st.device && st.device.is_active ? Promise.resolve(st.device) : spFindDevice();
   spMsg('Starte …', true);
@@ -1230,7 +1289,7 @@ $('#music').addEventListener('click', function (e) {
   if (e.target.closest('[data-relogin]')) { spLogin(); return; }
   if (e.target.closest('[data-retry]')) { mLoad(); return; }
   var mo = e.target.closest('[data-more]');
-  if (mo) { mo.disabled = true; mo.textContent = 'Lade …'; mLiked(mus.seq, 2).catch(function (x) { mo.disabled = false; mo.textContent = 'Weitere Songs laden'; toast(x.message); }); return; }
+  if (mo) { mo.disabled = true; mo.textContent = 'Lade …'; mLiked(mus.seq, mus.likedOff, 100).catch(function (x) { mo.disabled = false; mo.textContent = 'Weitere Songs laden'; toast(x.message); }); return; }
   if (e.target.closest('[data-pin]')) { togglePin(e.target.closest('.mtile')); return; }
   var c = e.target.closest('[data-ctx]');
   if (c) { $('#music').hidden = true; spPlayBody({ context_uri: c.getAttribute('data-ctx') }); return; }
