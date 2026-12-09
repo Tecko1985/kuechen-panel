@@ -17,6 +17,10 @@
 :root{--bg:#eceae5;--card:#fff;--soft:#f3f2ee;--line:#e2dfd8;--ink:#17191c;--mut:#6a6e75;--on:#1f9d55;--onbg:#e6f4ec;--ondk:#137a40;--bad:#c63d3d;--sh:0 1px 2px rgba(30,25,10,.05),0 3px 12px rgba(30,25,10,.06)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
 [hidden]{display:none!important}
+.batwarn{position:fixed;top:0;left:0;right:0;z-index:25;display:flex;align-items:center;justify-content:center;gap:16px;padding:14px 24px;background:var(--bad);color:#fff;font-size:22px;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:batp 2s ease-in-out infinite}
+.batwarn small{font-size:15px;font-weight:600;opacity:.85}
+@keyframes batp{50%{background:#e46060}}
+.batset{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:500 16px/1.35 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
 button:disabled{cursor:default}
@@ -234,6 +238,7 @@ main>section.plugsec{display:flex;flex-direction:column;overflow:hidden;padding-
   <div class="status" id="status"></div>
   <button class="gear" id="gear" aria-label="Einstellungen"></button>
 </header>
+<div class="batwarn" id="batwarn" hidden></div>
 
 <main>
   <section class="card music">
@@ -282,6 +287,7 @@ var DEF = {
   gen1: ['192.168.178.24'],
   names: {}, hidden: {}, locked: {}, groups: {}, pins: [],
   // Verbrauchsgruppen: Steckdose (MAC:Kanal) -> Gruppenname, '' = keine Gruppe
+  bat: { min: 20, from: 22, to: 7, sound: true }, // Akku-Warnung: Schwelle in %, Nachtruhe von/bis (Stunde), Ton
   price: { ct: 29.94, base: 11.69 }, // Arbeitspreis brutto in Cent/kWh, Grundpreis brutto in Euro/Monat
   egVer: 2, // bei geänderter Vorbelegung erhöhen: ersetzt dann einmalig die gespeicherte Einteilung
   egNames: ['Fernseher', 'PC Michel', 'PC Arbeit', 'Drucker H3C', 'Drucker H2S', 'Autodarts', 'Wäsche'],
@@ -1462,6 +1468,12 @@ function openSettings() {
     '<p class="hint">Für die Kosten in der Verbrauchsleiste. Bruttopreise aus dem Stromvertrag.</p>' +
     '<div class="prices"><div class="field"><label>Arbeitspreis (Cent pro kWh)</label><input type="text" inputmode="decimal" id="sPriceCt" value="' + esc(String((cfg.price || {}).ct || '').replace('.', ',')) + '"></div>' +
     '<div class="field"><label>Grundpreis (Euro pro Monat)</label><input type="text" inputmode="decimal" id="sPriceBase" value="' + esc(String((cfg.price || {}).base || '').replace('.', ',')) + '"></div></div>' +
+    '<h3>Tablet-Akku</h3>' +
+    '<p class="hint">Unter der Schwelle erscheint oben ein roter Hinweis, alle 10 Minuten mit Ton – nicht während der Nachtruhe und nicht am Ladekabel. Aktuell: ' + (bat.level === null ? 'Akkustand nicht lesbar' : bat.level + ' %' + (bat.charging ? ', lädt' : '')) + '.</p>' +
+    '<div class="batset"><div class="field"><label>Warnen unter (%)</label><input type="number" min="5" max="95" id="sBatMin" value="' + (cfg.bat.min) + '"></div>' +
+    '<div class="field"><label>Nachtruhe ab (Uhr)</label><input type="number" min="0" max="23" id="sBatFrom" value="' + (cfg.bat.from) + '"></div>' +
+    '<div class="field"><label>Nachtruhe bis (Uhr)</label><input type="number" min="0" max="23" id="sBatTo" value="' + (cfg.bat.to) + '"></div></div>' +
+    '<div class="row"><label class="chk"><input type="checkbox" id="sBatSound"' + (cfg.bat.sound !== false ? ' checked' : '') + '>Ton abspielen</label><button class="btn" id="sBatTest">Probealarm</button></div>' +
     '<h3>Verbrauchsgruppen</h3>' +
     '<p class="hint">Steckdosen einer Gruppe werden unten in der Steckdosen-Spalte zusammengezählt. Namen hier ändern, leerer Name = Gruppe löschen.</p>' +
     (cfg.egNames || []).map(function (g, i) { return '<div class="egedit"><input type="text" data-egn="' + i + '" value="' + esc(g) + '"><button class="btn" data-egdel="' + i + '">Löschen</button></div>'; }).join('') +
@@ -1516,6 +1528,14 @@ function openSettings() {
     };
   }
   priceIn('#sPriceCt', 'ct'); priceIn('#sPriceBase', 'base');
+  [['#sBatMin', 'min', 5, 95], ['#sBatFrom', 'from', 0, 23], ['#sBatTo', 'to', 0, 23]].forEach(function (a) {
+    $(a[0]).onchange = function (e) {
+      var v = parseInt(e.target.value, 10); cfg.bat[a[1]] = isFinite(v) ? Math.min(a[3], Math.max(a[2], v)) : DEF.bat[a[1]];
+      e.target.value = cfg.bat[a[1]]; save(); batCheck();
+    };
+  });
+  $('#sBatSound').onchange = function (e) { cfg.bat.sound = e.target.checked; save(); };
+  $('#sBatTest').onclick = function () { batBeep(); toast('So klingt die Akku-Warnung.', 3000); };
   $('#sEgAdd').onclick = function () {
     var v = $('#sEgNew').value.trim(); if (!v) return;
     if (cfg.egNames.indexOf(v) < 0) { cfg.egNames.push(v); save(); renderEnergy(); }
@@ -1543,7 +1563,7 @@ function openSettings() {
   };
   $('#sExport').onclick = function () {
     var t = $('#sJson'); t.hidden = false;
-    t.value = JSON.stringify({ hue: { ip: cfg.hue.ip }, shelly: cfg.shelly, gen1: cfg.gen1, names: cfg.names, hidden: cfg.hidden, locked: cfg.locked, groups: cfg.groups, pins: cfg.pins, egNames: cfg.egNames, egroup: cfg.egroup, price: cfg.price,
+    t.value = JSON.stringify({ hue: { ip: cfg.hue.ip }, shelly: cfg.shelly, gen1: cfg.gen1, names: cfg.names, hidden: cfg.hidden, locked: cfg.locked, groups: cfg.groups, pins: cfg.pins, egNames: cfg.egNames, egroup: cfg.egroup, price: cfg.price, bat: cfg.bat,
       spotify: { clientId: cfg.spotify.clientId, device: cfg.spotify.device } });
     t.select();
   };
@@ -1552,7 +1572,7 @@ function openSettings() {
     if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.placeholder = 'Exportierten Text hier einfügen und erneut auf „Importieren“ tippen.'; t.focus(); return; }
     try {
       var j = JSON.parse(t.value);
-      ['shelly', 'gen1', 'names', 'hidden', 'locked', 'groups', 'pins', 'egNames', 'egroup', 'price'].forEach(function (k) { if (j[k]) cfg[k] = j[k]; });
+      ['shelly', 'gen1', 'names', 'hidden', 'locked', 'groups', 'pins', 'egNames', 'egroup', 'price', 'bat'].forEach(function (k) { if (j[k]) cfg[k] = j[k]; });
       if (j.hue && j.hue.ip) cfg.hue.ip = j.hue.ip;
       if (j.spotify) { if (j.spotify.clientId) cfg.spotify.clientId = j.spotify.clientId; if (j.spotify.device != null) cfg.spotify.device = j.spotify.device; }
       save(); syncDevices(); roomSig = null; renderRooms(); renderPlugs(); openSettings();
@@ -1580,6 +1600,52 @@ spHandleRedirect().then(spPoll);
 setInterval(function () { if (document.hidden) return; if ((sp.state && sp.state.is_playing) || Date.now() - (sp.last || 0) > 15000) spPoll(); }, 3000);
 setInterval(renderProgress, 1000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) { huePoll(); spPoll(); Object.keys(devs).forEach(function (ip) { if (devs[ip].online) devs[ip].refresh(); }); } });
+
+/* ---------- Akku-Warnung: Fully-Schnittstelle, sonst Battery-API des Browsers ---------- */
+var bat = { level: null, charging: null, snooze: 0, beep: 0 };
+function batRead() {
+  try { if (window.fully && fully.getBatteryLevel) return Promise.resolve({ level: +fully.getBatteryLevel(), charging: fully.isPlugged ? !!fully.isPlugged() : null }); } catch (e) {}
+  if (navigator.getBattery) return navigator.getBattery().then(function (b) { return { level: Math.round(b.level * 100), charging: b.charging }; });
+  return Promise.resolve(null);
+}
+function batNight(d) {
+  var b = cfg.bat || {}, h = (d || new Date()).getHours(), f = +b.from, t = +b.to;
+  if (!isFinite(f) || !isFinite(t) || f === t) return false;
+  return f < t ? h >= f && h < t : h >= f || h < t;
+}
+function batBeep() {
+  try {
+    var A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    var c = batBeep.c || (batBeep.c = new A()); if (c.resume) c.resume();
+    [0, .35, .7].forEach(function (o) {
+      var g = c.createGain(), osc = c.createOscillator(); osc.frequency.value = 880; osc.connect(g); g.connect(c.destination);
+      var t = c.currentTime + o; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.4, t + .02); g.gain.linearRampToValueAtTime(0, t + .22);
+      osc.start(t); osc.stop(t + .25);
+    });
+  } catch (e) {}
+}
+function batCheck() {
+  return batRead().then(function (r) {
+    if (r && isFinite(r.level)) { bat.level = r.level; bat.charging = r.charging; }
+    var b = cfg.bat || {}, low = bat.level !== null && bat.level < (+b.min || 20) && bat.charging !== true;
+    var night = batNight(), w = $('#batwarn');
+    setStatus('bat', low ? 'Akku ' + bat.level + ' %' : '');
+    var show = low && !night && Date.now() > bat.snooze;
+    if (show) {
+      w.innerHTML = 'Tablet-Akku nur noch ' + bat.level + ' % – bitte Ladekabel einstecken <small>Tippen = 30 Min. Ruhe</small>';
+      if (w.hidden) bat.beep = 0;
+      w.hidden = false;
+      // alle 10 Minuten Bildschirm wecken und kurz piepen
+      if (Date.now() - bat.beep > 600000) {
+        bat.beep = Date.now();
+        try { if (window.fully && fully.turnScreenOn) fully.turnScreenOn(); } catch (e) {}
+        if (b.sound !== false) batBeep();
+      }
+    } else w.hidden = true;
+  }).catch(function () {});
+}
+$('#batwarn').onclick = function () { bat.snooze = Date.now() + 1800000; this.hidden = true; };
+batCheck(); setInterval(batCheck, 60000);
 
 /* ---------- Selbst-Update: Fully hält die Seite sonst lange im Cache ---------- */
 if (/[?&]u=\d+/.test(location.search) && !/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname);
