@@ -71,13 +71,13 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 /* Steckdosen */
 .plugs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .plug{background:var(--card);border-radius:20px;padding:14px;min-height:100px;display:flex;flex-direction:column;justify-content:space-between;border:2px solid transparent;text-align:left;box-shadow:var(--sh);position:relative}
-.plug:not(div)::after{content:"";position:absolute;top:14px;right:14px;width:34px;height:20px;border-radius:10px;background:#dcd7ce;transition:background .2s}
-.plug:not(div)::before{content:"";position:absolute;top:17px;right:31px;width:14px;height:14px;border-radius:50%;background:#fff;z-index:1;transition:right .2s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.plug:not(div)::after{content:"";position:absolute;bottom:14px;right:14px;width:34px;height:20px;border-radius:10px;background:#dcd7ce;transition:background .2s}
+.plug:not(div)::before{content:"";position:absolute;bottom:17px;right:31px;width:14px;height:14px;border-radius:50%;background:#fff;z-index:1;transition:right .2s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
 .plug.on{background:#fff6e6;border-color:#f0c070}
 .plug.on::after{background:var(--acc)}
 .plug.on::before{right:17px}
-.plug .pn{font-weight:700;font-size:17px;display:flex;gap:6px;align-items:flex-start;padding-right:40px;min-width:0;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
-.plug .pv{color:var(--mut);font-size:14px}
+.plug .pn{font-weight:700;font-size:17px;display:flex;gap:6px;align-items:flex-start;min-width:0;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
+.plug .pv{color:var(--mut);font-size:14px;padding-right:44px;min-height:20px}
 .plug.on .pv{color:#b06e00;font-weight:600}
 .plug.offline{opacity:.45}
 .plug.busy{opacity:.7}
