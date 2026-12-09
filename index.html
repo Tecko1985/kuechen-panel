@@ -172,6 +172,8 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .eg u{display:flex;justify-content:space-between;align-items:baseline;gap:4px;text-decoration:none;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:1px}
 .eg div.all u{color:#fff}
 .egs h3 .base{margin-left:auto}
+.egs h3,.egs h3 small{white-space:nowrap}
+.egs h3 small{overflow:hidden;text-overflow:ellipsis}
 .prices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .eg small{display:block;font-size:11.5px;letter-spacing:-.01em;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .proom{grid-column:1/-1;color:var(--mut);font-size:15px;font-weight:800;margin:10px 4px -2px}
@@ -811,7 +813,7 @@ function enTrack(k, total) {
   x.acc += d < 0 ? total : d; // kleiner als vorher = Zähler wurde zurückgesetzt
   x.last = total; enSave();
 }
-setInterval(function () { if (enRoll()) { $('#plugs')._sig = null; renderPlugs(); } }, 60000);
+setInterval(function () { if (enRoll()) { $('#plugs')._sig = null; renderPlugs(); } else renderEnergy(); }, 60000);
 // immer kWh: unter 10 kWh zwei Nachkommastellen, unter 100 eine, darüber keine
 function fmtE(wh) { var k = wh / 1000; return k.toFixed(k < 10 ? 2 : k < 100 ? 1 : 0).replace('.', ',') + ' kWh'; }
 var WTAG = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -828,18 +830,19 @@ function renderEnergy() {
   var live = {};
   plugEntries().forEach(function (e) { if (e.online && e.on && e.w >= 1) live[e.key] = e.w; });
   function wNow(list) { var w = 0; list.forEach(function (k) { w += live[k] || 0; }); return w; }
-  function cell(name, r, cls, list) {
+  function cell(name, r, cls, list, extra) {
     var w = wNow(list);
     return '<div' + (cls ? ' class="' + cls + '"' : '') + '><span>' + esc(name) + '</span><b>' + fmtE(r.a) + '</b>' +
-      '<u>' + fmtEur(r.a) + (w >= 1 ? '<em title="läuft gerade">' + fmtW(w) + '</em>' : '') + '</u>' +
+      '<u>' + fmtMoney(r.a / 1000 * (+(cfg.price || {}).ct || 0) / 100 + (extra || 0)) + (w >= 1 ? '<em title="läuft gerade">' + fmtW(w) + '</em>' : '') + '</u>' +
       '<small>' + (r.pv != null ? 'Vorw. ' + (r.part ? '≥ ' : '') + fmtE(r.pv) : '&nbsp;') + '</small></div>';
   }
   var first = Math.min.apply(null, keys.map(function (k) { return en.p[k].since; }));
   var base = +(cfg.price || {}).base || 0;
   var mo = new Date(en.wk);
-  var h = '<h3>Verbrauch ab Mo ' + mo.getDate() + '.' + (mo.getMonth() + 1) + '.' + (first > en.wk + 60000 ? ' <small>gezählt erst seit ' + WTAG[new Date(first).getDay()] + '</small>' : '') +
-    (base ? '<small class="base">Grundpreis ' + fmtMoney(base * 12 / 52) + ' / Woche</small>' : '') + '</h3><div class="eg">' +
-    cell('Gesamt', sum(keys), 'all', keys) +
+  var h = '<h3>Verbrauch ab Mo ' + mo.getDate() + '.' + (mo.getMonth() + 1) + '.' + (first > en.wk + 60000 ? ' <small>seit ' + WTAG[new Date(first).getDay()] + '</small>' : '') +
+    (base ? '<small class="base">inkl. Grundpreis ' + fmtMoney(base * 12 / 52) + '/Wo.</small>' : '') + '</h3><div class="eg">' +
+    // Grundpreis anteilig für die seit Montag 0:00 vergangene Zeit
+    cell('Gesamt', sum(keys), 'all', keys, base * 12 / 52 * Math.min(1, Math.max(0, (Date.now() - en.wk) / 604800000))) +
     (cfg.egNames || []).map(function (g) { var ks = keys.filter(function (k) { return cfg.egroup[k] === g; }); return cell(g, sum(ks), '', ks); }).join('') + '</div>';
   if (box._h !== h) { box._h = h; box.innerHTML = h; }
   box.hidden = false;
