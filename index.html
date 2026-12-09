@@ -42,7 +42,12 @@ h2 svg{color:var(--acc)}
 .ctl.big{width:88px;height:88px;background:var(--ok);color:#fff;box-shadow:0 4px 14px rgba(29,185,84,.35)}
 .ctl.big:active{transform:scale(.95)}
 .vol{display:flex;align-items:center;gap:10px;color:var(--mut)}
-.device{color:var(--mut);font-size:14px;margin-top:8px;min-height:19px}
+.device{color:var(--mut);font-size:14px;margin-top:10px;min-height:40px;width:100%;background:var(--card2);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:8px}
+.device::after{content:"Wechseln ›";margin-left:auto;color:var(--acc);font-weight:600;white-space:nowrap}
+.devlist{display:grid;gap:10px}
+.devlist button{background:var(--card);box-shadow:var(--sh);border-radius:16px;padding:14px 16px;font-weight:600;font-size:17px;display:flex;justify-content:space-between;border:2px solid transparent}
+.devlist button.act{border-color:var(--ok);background:#eefbf2}
+.devlist small{color:var(--mut);font-weight:400}
 .device.err{color:var(--bad)}
 .music .btn{width:100%;margin-top:10px}
 
@@ -143,7 +148,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#e59a1c}
       <button class="ctl" id="spNext" aria-label="Weiter"></button>
     </div>
     <div class="vol" id="spVolRow" hidden><span id="spVolIcon"></span><input type="range" min="0" max="100" id="spVol"></div>
-    <div class="device" id="spDevice"></div>
+    <button class="device" id="spDevice"></button>
     <button class="btn" id="spSetup" data-open-settings hidden>Spotify einrichten</button>
   </section>
 
@@ -782,6 +787,7 @@ var lastImg = null;
 function renderSpotify() {
   var ready = spReady(), st = sp.state, playing = !!(st && st.is_playing);
   $('#spSetup').hidden = ready;
+  $('#spDevice').hidden = !ready;
   $('#spPlay').innerHTML = playing ? ICON.pause : ICON.play;
   var inf = spItemInfo(st && st.item);
   $('#spTrack').textContent = !ready ? 'Spotify' : inf.title || 'Gerade läuft nichts';
@@ -797,7 +803,7 @@ function renderSpotify() {
   if (dev && dev.volume_percent != null) setSlider($('#spVol'), dev.volume_percent);
   if (Date.now() > sp.msgUntil) {
     var d = $('#spDevice'); d.classList.remove('err');
-    d.textContent = dev ? (playing ? 'Läuft auf ' : 'Pausiert auf ') + dev.name : '';
+    d.textContent = dev ? (playing ? 'Läuft auf ' : 'Pausiert auf ') + dev.name : 'Kein Gerät aktiv';
   }
   renderProgress();
 }
@@ -849,6 +855,34 @@ function spPlayPause() {
   }
   job.catch(function (e) { spMsg(e.message); }).then(function () { setTimeout(spPoll, 700); });
 }
+function spDeviceSheet() {
+  if (!spReady()) { openSettings(); return; }
+  var p = $('#sheet .panel');
+  p.innerHTML = '<div class="panel-head"><h2 class="ph">Abspielen auf</h2><button class="btn" data-close>Fertig</button></div>' +
+    '<p class="hint">Für die Bluetooth-Box: Box mit dem Tablet koppeln und hier das Tablet wählen. Fehlt das Tablet, einmal die Spotify-App auf dem Tablet öffnen.</p>' +
+    '<div class="devlist" id="devlist"><div class="hint">Lade Geräte …</div></div>';
+  sheetG = null; $('#sheet').hidden = false;
+  spApi('GET', '/me/player/devices').then(function (r) {
+    var list = (r && r.devices) || [];
+    $('#devlist').innerHTML = list.length ? list.map(function (d) {
+      return '<button data-dev="' + esc(d.id) + '"' + (d.is_active ? ' class="act"' : '') + '><span>' + esc(d.name) + '</span><small>' + (d.is_active ? 'aktiv' : esc(d.type)) + '</small></button>';
+    }).join('') : '<div class="hint">Kein Gerät gefunden.</div>';
+    if (window.fully) $('#devlist').insertAdjacentHTML('beforeend', '<button data-openapp><span>Spotify-App auf dem Tablet öffnen</span><small>dann zurück</small></button>');
+  }).catch(function (e) { $('#devlist').innerHTML = '<div class="hint">' + esc(e.message) + '</div>'; });
+}
+$('#spDevice').onclick = spDeviceSheet;
+$('#sheet').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-dev],[data-openapp]'); if (!b) return;
+  if (b.hasAttribute('data-openapp')) {
+    try { fully.startApplication('com.spotify.music'); } catch (x) {}
+    setTimeout(function () { try { fully.bringToForeground(); } catch (x) {} spDeviceSheet(); }, 5000);
+    return;
+  }
+  $('#sheet').hidden = true;
+  spMsg('Wechsle Gerät …', true);
+  spApi('PUT', '/me/player', { device_ids: [b.getAttribute('data-dev')], play: true })
+    .catch(function (x) { spMsg(x.message); }).then(function () { setTimeout(spPoll, 1200); });
+});
 $('#spPlay').onclick = spPlayPause;
 $('#spNext').onclick = function () { if (spReady()) spApi('POST', '/me/player/next').catch(function (e) { spMsg(e.message); }).then(function () { setTimeout(spPoll, 700); }); };
 $('#spPrev').onclick = function () { if (spReady()) spApi('POST', '/me/player/previous').catch(function (e) { spMsg(e.message); }).then(function () { setTimeout(spPoll, 700); }); };
