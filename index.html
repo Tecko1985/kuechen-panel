@@ -830,7 +830,8 @@ function renderEnergy() {
   }
   var first = Math.min.apply(null, keys.map(function (k) { return en.p[k].since; }));
   var base = +(cfg.price || {}).base || 0;
-  var h = '<h3>Verbrauch diese Woche' + (first > en.wk + 60000 ? ' <small>gezählt seit ' + WTAG[new Date(first).getDay()] + '</small>' : '') +
+  var mo = new Date(en.wk);
+  var h = '<h3>Verbrauch ab Mo ' + mo.getDate() + '.' + (mo.getMonth() + 1) + '.' + (first > en.wk + 60000 ? ' <small>gezählt erst seit ' + WTAG[new Date(first).getDay()] + '</small>' : '') +
     (base ? '<small class="base">Grundpreis ' + fmtMoney(base * 12 / 52) + ' / Woche</small>' : '') + '</h3><div class="eg">' +
     cell('Gesamt', sum(keys), 'all', keys) +
     (cfg.egNames || []).map(function (g) { var ks = keys.filter(function (k) { return cfg.egroup[k] === g; }); return cell(g, sum(ks), '', ks); }).join('') + '</div>';
