@@ -156,13 +156,13 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .egs{margin-top:14px;background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:12px 14px 12px}
 .egs h3{margin:0 2px 8px;font-size:15px;font-weight:800;display:flex;gap:8px;align-items:baseline}
 .egs h3 small{color:var(--mut);font-size:13px;font-weight:600}
-.eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:6px}
-.eg div{background:var(--soft);border-radius:12px;padding:6px 10px 7px;min-width:0;line-height:1.25}
+.eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px}
+.eg div{background:var(--soft);border-radius:12px;padding:6px 8px 7px;min-width:0;line-height:1.25}
 .eg div.all{background:var(--ink);color:#fff}
 .eg span{display:block;font-size:13px;font-weight:700;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eg div.all span,.eg div.all small{color:rgba(255,255,255,.7)}
 .eg b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.eg small{display:block;font-size:12px;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.eg small{display:block;font-size:11.5px;letter-spacing:-.01em;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .proom{grid-column:1/-1;color:var(--mut);font-size:15px;font-weight:800;margin:10px 4px -2px}
 .proom:first-child{margin-top:0}
 
@@ -275,12 +275,13 @@ var DEF = {
   gen1: ['192.168.178.24'],
   names: {}, hidden: {}, locked: {}, groups: {}, pins: [],
   // Verbrauchsgruppen: Steckdose (MAC:Kanal) -> Gruppenname, '' = keine Gruppe
-  egNames: ['Fernseher', 'Drucker', 'PCs', 'Autodarts', 'Wäsche'],
+  egVer: 2, // bei geänderter Vorbelegung erhöhen: ersetzt dann einmalig die gespeicherte Einteilung
+  egNames: ['Fernseher', 'PC Michel', 'PC Arbeit', 'Drucker H3C', 'Drucker H2S', 'Autodarts', 'Wäsche'],
   egroup: {
     '206EF102A7C4:1': 'Fernseher', '206EF102A7C4:2': 'Fernseher', '206EF102A7C4:3': 'Fernseher',
-    'B0B21C12AED8:0': 'Drucker', 'D48AFC4859B4:0': 'Drucker', 'FCB4670D2544:0': 'Drucker', 'E465B8B5B260:0': 'Drucker', 'E465B8B4F410:0': 'Drucker',
-    '98A31679E448:1': 'Drucker', '98A31679E448:3': 'Drucker', '206EF102CB2C:0': 'Drucker',
-    'D48AFC474330:0': 'PCs', '206EF102CB2C:2': 'PCs', '206EF102CB2C:3': 'PCs',
+    '206EF102CB2C:3': 'PC Michel', 'D48AFC474330:0': 'PC Arbeit',
+    'B0B21C12AED8:0': 'Drucker H3C', 'FCB4670D2544:0': 'Drucker H3C', 'E465B8B5B260:0': 'Drucker H3C',
+    'D48AFC4859B4:0': 'Drucker H2S', 'E465B8B4F410:0': 'Drucker H2S',
     'D4D4DA7C3EF0:0': 'Autodarts', 'B0B21C195D5C:0': 'Autodarts', 'FCB467086E40:0': 'Autodarts', 'E465B86097AC:0': 'Autodarts', 'E465B8B4E710:0': 'Autodarts',
     'B0B21C19F318:0': 'Wäsche', 'E465B8609D54:0': 'Wäsche'
   },
@@ -328,6 +329,9 @@ function loadCfg() {
     if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && c[k] && typeof c[k] === 'object') Object.assign(o[k], c[k]);
     else o[k] = c[k];
   });
+  if (c.egVer !== DEF.egVer) {
+    o.egVer = DEF.egVer; o.egNames = DEF.egNames.slice(); o.egroup = JSON.parse(JSON.stringify(DEF.egroup));
+  }
   if (!o.spotify.clientId) o.spotify.clientId = DEF.spotify.clientId;
   if (!o.client) o.client = Math.random().toString(36).slice(2, 8);
   return o;
@@ -807,11 +811,11 @@ function renderEnergy() {
   }
   function cell(name, r, cls) {
     return '<div' + (cls ? ' class="' + cls + '"' : '') + '><span>' + esc(name) + '</span><b>' + fmtE(r.a) + '</b>' +
-      (r.pv != null ? '<small>Vorwoche ' + (r.part ? '≥ ' : '') + fmtE(r.pv) + '</small>' : '') + '</div>';
+      (r.pv != null ? '<small>Vorw. ' + (r.part ? '≥ ' : '') + fmtE(r.pv) + '</small>' : '') + '</div>';
   }
   var first = Math.min.apply(null, keys.map(function (k) { return en.p[k].since; }));
   var h = '<h3>Verbrauch diese Woche' + (first > en.wk + 60000 ? ' <small>gezählt seit ' + WTAG[new Date(first).getDay()] + '</small>' : '') + '</h3><div class="eg">' +
-    cell('Alle Steckdosen', sum(keys), 'all') +
+    cell('Gesamt', sum(keys), 'all') +
     (cfg.egNames || []).map(function (g) { return cell(g, sum(keys.filter(function (k) { return cfg.egroup[k] === g; }))); }).join('') + '</div>';
   if (box._h !== h) { box._h = h; box.innerHTML = h; }
   box.hidden = false;
