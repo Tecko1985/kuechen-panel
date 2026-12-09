@@ -1745,7 +1745,7 @@ function batBeep() {
 }
 function batCheck() {
   return batRead().then(function (r) {
-    if (r && isFinite(r.level)) { bat.level = r.level; bat.charging = r.charging; }
+    if (r && isFinite(r.level)) { bat.level = Math.round(r.level); bat.charging = r.charging; }
     var b = cfg.bat || {}, low = bat.level !== null && bat.level < (+b.min || 20) && bat.charging !== true;
     var night = batNight(), w = $('#batwarn');
     var bb = $('#batt');
