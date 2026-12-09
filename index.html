@@ -319,7 +319,7 @@ var DEF = {
   hue: { ip: '192.168.178.160', key: '' },
   shelly: ['23','26','32','84','101','114','121','148','156','158','161','162','185','186','187','189','190','191'].map(function (x) { return '192.168.178.' + x; }),
   gen1: ['192.168.178.24'],
-  names: {}, hidden: {}, locked: {}, groups: {}, pins: [],
+  names: {}, hidden: {}, locked: {}, groups: {}, pins: [], macs: {}, // macs: zuletzt gesehene MAC je IP
   // Verbrauchsgruppen: Steckdose (MAC:Kanal) -> Gruppenname, '' = keine Gruppe
   bat: { min: 20, from: 22, to: 7, sound: true }, // Akku-Warnung: Schwelle in %, Nachtruhe von/bis (Stunde), Ton
   price: { ct: 29.94, base: 11.69 }, // Arbeitspreis brutto in Cent/kWh, Grundpreis brutto in Euro/Monat
@@ -745,7 +745,7 @@ ShellyDev.prototype.connect = function () {
   this.ws = ws;
   ws.onopen = function () {
     self.retry = 1500;
-    self.call('Shelly.GetDeviceInfo').then(function (i) { self.info = i; renderPlugsSoon(); }).catch(function () {});
+    self.call('Shelly.GetDeviceInfo').then(function (i) { self.info = i; if (i && i.mac && (cfg.macs = cfg.macs || {})[self.ip] !== i.mac) { cfg.macs[self.ip] = i.mac; save(); } renderPlugsSoon(); }).catch(function () {});
     self.call('Shelly.GetConfig').then(function (c) {
       self.devName = (c.sys && c.sys.device && c.sys.device.name) || '';
       Object.keys(c).forEach(function (k) { if (k.indexOf('switch:') === 0 && c[k].name) self.chName[+k.slice(7)] = c[k].name; });
@@ -837,16 +837,21 @@ function enRoll() {
   var wk = weekStart(Date.now());
   if (en.wk === wk) return false;
   var next = en.wk && wk - en.wk < 8 * 864e5; // direkt folgende Woche? Dann wird sie zur Vorwoche
-  Object.keys(en.p).forEach(function (k) { var x = en.p[k]; x.prev = next ? x.acc : null; x.prevPart = next && x.since > en.wk; x.acc = 0; x.since = wk; });
+  // Vorwoche unvollständig, wenn erst mitten in ihr gezählt wurde oder der letzte Messwert lange vor ihrem Ende lag (Tablet/Steckdose war weg)
+  Object.keys(en.p).forEach(function (k) { var x = en.p[k]; x.prev = next ? x.acc : null; x.prevPart = next && (x.since > en.wk || (x.at || 0) < wk - 900000); x.acc = 0; x.since = wk; });
   en.wk = wk; enSave(); return true;
 }
 function enTrack(k, total) {
   if (typeof total !== 'number') return;
   enRoll();
   var x = en.p[k];
-  if (!x) { en.p[k] = { last: total, acc: 0, since: Date.now(), prev: null }; enSave(); return; }
-  var d = total - x.last;
-  if (d === 0) return;
+  var now = Date.now();
+  if (!x) { en.p[k] = { last: total, acc: 0, since: now, prev: null, at: now }; enSave(); return; }
+  // letzter Messwert vor diesem Montag und Lücke > 15 Min.: unklar, in welche Woche der Zuwachs gehört -> verwerfen, neu ansetzen
+  if (x.at && x.at < en.wk && now - x.at > 900000) { x.last = total; x.since = now; x.at = now; enSave(); return; }
+  var d = total - x.last, old = x.at || 0;
+  x.at = now;
+  if (d === 0) { if (now - old > 3600000) enSave(); return; }
   x.acc += d < 0 ? total : d; // kleiner als vorher = Zähler wurde zurückgesetzt
   x.last = total; enSave();
 }
@@ -887,7 +892,7 @@ function renderEnergy() {
 }
 function fmtMoney(e) { return e.toFixed(2).replace('.', ',') + ' €'; }
 function fmtEur(wh) { return fmtMoney(wh / 1000 * (+(cfg.price || {}).ct || 0) / 100); }
-function plugKey(d, ch) { return ((d.info && d.info.mac) || d.ip) + ':' + ch; }
+function plugKey(d, ch) { return ((d.info && d.info.mac) || (cfg.macs || {})[d.ip] || d.ip) + ':' + ch; }
 function defaultName(d, ch, multi) {
   if (d.chName[ch]) return d.chName[ch];
   var known = SHELLY_NAMES[plugKey(d, ch)];
@@ -1056,7 +1061,7 @@ function spStore(j) {
   save();
 }
 function spTokenCall(params) {
-  return fetch(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() })
+  return fetchT(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params).toString() }, 15000)
     .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error_description || j.error || r.status); e.code = j.error; throw e; } return j; }); });
 }
 function spHandleRedirect() {
@@ -1503,7 +1508,7 @@ function openSettings() {
         '<input type="text" data-name="' + x.key + '" value="' + esc(cfg.names[x.key] || '') + '" placeholder="' + esc(x.def + '  (' + info + ')') + '">' +
         '<label class="lkc"><input type="checkbox" data-lock="' + x.key + '"' + (cfg.locked[x.key] ? ' checked' : '') + '>' + ICON.lock + '</label>' +
         (x.gen1 ? '<span></span>' : '<select data-eg="' + x.key + '"><option value="">keine Gruppe</option>' + (cfg.egNames || []).map(function (g) {
-          return '<option' + (cfg.egroup[x.key] === g ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select>');
+          return '<option value="' + esc(g) + '"' + (cfg.egroup[x.key] === g ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select>');
     }).join('') + '</div>' +
     '<h3>Strompreis</h3>' +
     '<p class="hint">Für die Kosten in der Verbrauchsleiste. Bruttopreise aus dem Stromvertrag.</p>' +
@@ -1587,10 +1592,10 @@ function openSettings() {
   });
   $('#sNightBri').onchange = function (e) {
     var v = parseInt(e.target.value, 10); cfg.night.bri = isFinite(v) ? Math.min(100, Math.max(1, v)) : 15; e.target.value = cfg.night.bri; save();
-    if (night.on && cfg.night.dim) try { fully.setScreenBrightness(Math.max(1, Math.round(cfg.night.bri * 2.55))); } catch (x) {}
+    if (night.on && cfg.night.dim !== false) nightDim();
   };
   $('#sNightDark').onchange = function (e) { cfg.night.dark = e.target.checked; save(); nightTick(); };
-  $('#sNightDim').onchange = function (e) { cfg.night.dim = e.target.checked; save(); };
+  $('#sNightDim').onchange = function (e) { cfg.night.dim = e.target.checked; save(); night.on = null; nightTick(); };
   $('#sWxSet').onclick = function () {
     var q = $('#sWxPlace').value.trim(), msg = $('#sWxMsg');
     if (!q) { cfg.weather = { place: '', lat: null, lon: null }; save(); wxLoad(); msg.textContent = 'Wetter ausgeblendet.'; return; }
@@ -1641,7 +1646,11 @@ function openSettings() {
     if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.placeholder = 'Exportierten Text hier einfügen und erneut auf „Importieren“ tippen.'; t.focus(); return; }
     try {
       var j = JSON.parse(t.value);
-      ['shelly', 'gen1', 'names', 'hidden', 'locked', 'groups', 'pins', 'egNames', 'egroup', 'price', 'bat', 'weather', 'night'].forEach(function (k) { if (j[k]) cfg[k] = j[k]; });
+      var isObj = function (v) { return v && typeof v === 'object' && !Array.isArray(v); };
+      if (!isObj(j)) throw new Error('kein Objekt');
+      ['shelly', 'gen1', 'pins', 'egNames'].forEach(function (k) { if (Array.isArray(j[k])) cfg[k] = j[k].filter(function (v) { return typeof v === 'string'; }); });
+      ['names', 'hidden', 'locked', 'groups', 'egroup'].forEach(function (k) { if (isObj(j[k])) cfg[k] = j[k]; });
+      ['price', 'bat', 'weather', 'night'].forEach(function (k) { if (isObj(j[k])) cfg[k] = Object.assign({}, DEF[k], j[k]); });
       if (j.hue && j.hue.ip) cfg.hue.ip = j.hue.ip;
       if (j.spotify) { if (j.spotify.clientId) cfg.spotify.clientId = j.spotify.clientId; if (j.spotify.device != null) cfg.spotify.device = j.spotify.device; }
       save(); syncDevices(); roomSig = null; renderRooms(); renderPlugs(); openSettings();
@@ -1707,7 +1716,7 @@ function wxLoad() {
 wxLoad(); setInterval(wxLoad, 900000);
 
 /* ---------- Akku-Warnung: Fully-Schnittstelle, sonst Battery-API des Browsers ---------- */
-var bat = { level: null, charging: null, snooze: 0, beep: 0 };
+var bat = { level: null, charging: null, snooze: +localStorage.getItem(KEY + '.snooze') || 0, beep: +localStorage.getItem(KEY + '.beep') || 0 };
 function batRead() {
   try { if (window.fully && fully.getBatteryLevel) return Promise.resolve({ level: +fully.getBatteryLevel(), charging: fully.isPlugged ? !!fully.isPlugged() : null }); } catch (e) {}
   if (navigator.getBattery) return navigator.getBattery().then(function (b) { return { level: Math.round(b.level * 100), charging: b.charging }; });
@@ -1738,18 +1747,17 @@ function batCheck() {
     var show = low && !night && Date.now() > bat.snooze;
     if (show) {
       w.innerHTML = 'Tablet-Akku nur noch ' + bat.level + ' % – bitte Ladekabel einstecken <small>Tippen = 30 Min. Ruhe</small>';
-      if (w.hidden) bat.beep = 0;
       w.hidden = false;
       // alle 10 Minuten Bildschirm wecken und kurz piepen
       if (Date.now() - bat.beep > 600000) {
-        bat.beep = Date.now();
+        bat.beep = Date.now(); localStorage.setItem(KEY + '.beep', String(bat.beep));
         try { if (window.fully && fully.turnScreenOn) fully.turnScreenOn(); } catch (e) {}
         if (b.sound !== false) batBeep();
       }
     } else w.hidden = true;
   }).catch(function () {});
 }
-$('#batwarn').onclick = function () { bat.snooze = Date.now() + 1800000; this.hidden = true; };
+$('#batwarn').onclick = function () { bat.snooze = Date.now() + 1800000; localStorage.setItem(KEY + '.snooze', String(bat.snooze)); this.hidden = true; };
 batCheck(); setInterval(batCheck, 60000);
 
 /* ---------- Nachtmodus ---------- */
@@ -1759,15 +1767,21 @@ function nightTick() {
   document.body.classList.toggle('night', dark);
   if (n === night.on) return;
   night.on = n;
+  if (n && cfg.night.dim !== false) nightDim(); else nightRestore();
+}
+// Tageshelligkeit nur merken, wenn noch keine gemerkt ist: lädt die Seite nachts neu, ist der Bildschirm schon gedimmt
+function nightDim() {
   try {
-    if (!window.fully || !fully.setScreenBrightness || !cfg.night.dim) return;
-    if (n) {
-      localStorage.setItem(KEY + '.bri', String(fully.getScreenBrightness ? fully.getScreenBrightness() : 180));
-      fully.setScreenBrightness(Math.max(1, Math.round((+cfg.night.bri || 15) * 2.55)));
-    } else {
-      var b = +localStorage.getItem(KEY + '.bri'); if (b > 0) fully.setScreenBrightness(b);
-      localStorage.removeItem(KEY + '.bri');
-    }
+    if (!window.fully || !fully.setScreenBrightness) return;
+    if (!localStorage.getItem(KEY + '.bri')) localStorage.setItem(KEY + '.bri', String(fully.getScreenBrightness ? fully.getScreenBrightness() : 180));
+    fully.setScreenBrightness(Math.max(1, Math.round((+cfg.night.bri || 15) * 2.55)));
+  } catch (e) {}
+}
+function nightRestore() {
+  try {
+    var b = +localStorage.getItem(KEY + '.bri');
+    if (b > 0 && window.fully && fully.setScreenBrightness) fully.setScreenBrightness(b);
+    localStorage.removeItem(KEY + '.bri');
   } catch (e) {}
 }
 nightTick(); setInterval(nightTick, 60000);
@@ -1775,13 +1789,15 @@ nightTick(); setInterval(nightTick, 60000);
 /* ---------- Selbst-Update: Fully hält die Seite sonst lange im Cache ---------- */
 if (/[?&]u=\d+/.test(location.search) && !/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname);
 // Vergleich mit dem eigenen, gerade laufenden Skript: steht es so nicht mehr auf dem Server, gibt es eine neue Version
-var upd = { me: (document.currentScript || document.scripts[document.scripts.length - 1]).textContent, touch: 0 };
+var upd = { me: (document.currentScript || document.scripts[document.scripts.length - 1]).textContent, css: ($('style') || {}).textContent || '', touch: 0 };
 document.addEventListener('pointerdown', function () { upd.touch = Date.now(); }, true);
 function updVer() { var t = upd.me.replace(/\r\n/g, '\n'), h = 0; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
 function updCheck() {
   if (location.protocol !== 'https:') return;
   fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) {
-    if (!t || t.indexOf('</html>') < 0 || t.replace(/\r\n/g, '\n').indexOf(upd.me.replace(/\r\n/g, '\n')) >= 0) return;
+    if (!t || t.indexOf('</html>') < 0) return;
+    var n = function (x) { return x.replace(/\r\n/g, '\n'); }, tn = n(t);
+    if (tn.indexOf(n(upd.me)) >= 0 && tn.indexOf(n(upd.css)) >= 0) return;
     // nur neu laden, wenn gerade niemand bedient
     var busy = ['sheet', 'settings', 'music'].some(function (id) { return !$('#' + id).hidden; }) || Date.now() - upd.touch < 60000;
     if (!busy) location.replace(location.pathname + '?u=' + Date.now());
