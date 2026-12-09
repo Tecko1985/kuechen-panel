@@ -79,6 +79,8 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 .g1 button{flex:1;background:var(--card2);border-radius:12px;padding:9px 0;text-align:center;font-weight:600}
 .g1 button.flash{background:var(--acc);color:#111}
 .lk{color:var(--mut);flex:none;margin-top:3px}
+.proom{grid-column:1/-1;color:var(--mut);font-size:14px;font-weight:600;margin:8px 4px -2px}
+.proom:first-child{margin-top:0}
 
 /* Overlays */
 .overlay{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.6);display:flex;justify-content:flex-end;z-index:10}
@@ -165,6 +167,38 @@ var DEF = {
   spotify: { clientId: '', refresh: '', access: '', exp: 0, device: '' },
   client: ''
 };
+// Namen und Räume aus der Shelly-App (Stand 09.12.2026), Schlüssel = MAC:Kanal
+var SHELLY_NAMES = {
+  'B0B21C1939F0:0': ['Spülmaschine', 'Küche'],
+  'B0B21C19F318:0': ['Trockner', 'Bad'],
+  'E465B8609D54:0': ['Waschmaschine', 'Bad'],
+  '206EF102A7C4:0': ['Hue Lightstrip', 'Wohnzimmer'],
+  '206EF102A7C4:1': ['Magenta', 'Wohnzimmer'],
+  '206EF102A7C4:2': ['TV', 'Wohnzimmer'],
+  '206EF102A7C4:3': ['Soundbar', 'Wohnzimmer'],
+  '000822442E35:0': ['Wall Display Büro', 'Büro'],
+  'B0B21C12AED8:0': ['AMS 3H', 'Büro'],
+  'D48AFC4859B4:0': ['H2S', 'Büro'],
+  'FCB4670D2544:0': ['H3C', 'Büro'],
+  'E465B8B5B260:0': ['E1 H3C', 'Büro'],
+  'E465B8B4F410:0': ['E1 H2S', 'Büro'],
+  'D48AFC474330:0': ['PC Arbeit', 'Büro'],
+  '98A31679E448:0': ['Licht', 'Büro'],
+  '98A31679E448:1': ['Steckdose Drucktisch', 'Büro'],
+  '98A31679E448:2': ['3) Steckdose', 'Büro'],
+  '98A31679E448:3': ['Druckertisch', 'Büro'],
+  '206EF102CB2C:0': ['Papier Drucker', 'Büro'],
+  '206EF102CB2C:1': ['2) Steckdose 2', 'Büro'],
+  '206EF102CB2C:2': ['PC Michel Steckdose', 'Büro'],
+  '206EF102CB2C:3': ['PC Michel', 'Büro'],
+  '192.168.178.24:0': ['Trockner (alt)', 'Büro'],
+  'D4D4DA7C3EF0:0': ['Autodarts PC', 'Dartboard'],
+  'B0B21C195D5C:0': ['Autodarts Licht', 'Dartboard'],
+  'FCB467086E40:0': ['Autodarts Monitor', 'Dartboard'],
+  'E465B86097AC:0': ['Autodarts LED', 'Dartboard'],
+  'E465B8B4E710:0': ['Autodarts Boxen', 'Dartboard']
+};
+var ROOM_ORDER = ['Küche', 'Wohnzimmer', 'Bad', 'Büro', 'Dartboard'];
 var cfg = loadCfg();
 function loadCfg() {
   var c = {};
@@ -556,6 +590,8 @@ function syncDevices() {
 function plugKey(d, ch) { return ((d.info && d.info.mac) || d.ip) + ':' + ch; }
 function defaultName(d, ch, multi) {
   if (d.chName[ch]) return d.chName[ch];
+  var known = SHELLY_NAMES[plugKey(d, ch)];
+  if (known) return known[0];
   var app = (d.info && d.info.app) || '';
   var base = d.devName || ((d.gen1 ? 'Steckdose alt' : /Strip/i.test(app) ? 'Leiste' : /Wall/i.test(app) ? 'Wall Display' : 'Steckdose') + ' .' + d.ip.split('.').pop());
   return base + (multi ? ' · ' + (ch + 1) : '');
@@ -570,7 +606,7 @@ function plugEntries() {
       var s = d.sw[ch] || {}, k = plugKey(d, ch), multi = chs.length > 1;
       var def = defaultName(d, ch, multi);
       out.push({ key: k, ip: ip, ch: ch, dev: d, gen1: !!d.gen1, online: d.online && !!d.sw[ch], on: !!s.output, w: s.apower,
-        def: def, name: cfg.names[k] || cfg.names[ip + ':' + ch] || def });
+        def: def, name: cfg.names[k] || cfg.names[ip + ':' + ch] || def, room: (SHELLY_NAMES[k] || [])[1] || 'Weitere' });
     });
   });
   return out;
@@ -580,15 +616,25 @@ function renderPlugsSoon() { if (!plugRaf) plugRaf = requestAnimationFrame(funct
 function renderPlugs() {
   var list = plugEntries().filter(function (p) { return !cfg.hidden[p.key]; });
   var lk = function (p) { return cfg.locked[p.key] ? '<span class="lk">' + ICON.lock + '</span>' : ''; };
+  var rank = function (r) { var i = ROOM_ORDER.indexOf(r); return i < 0 ? 99 : i; };
+  list.sort(function (a, b) { return rank(a.room) - rank(b.room) || a.name.localeCompare(b.name, 'de'); });
+  var rooms = {};
+  list.forEach(function (p) { rooms[p.room] = 1; });
+  var showHeads = Object.keys(rooms).length > 1, lastRoom = null;
   $('#plugs').innerHTML = list.map(function (p) {
-    if (p.gen1) {
-      return '<div class="plug"><span class="pn">' + lk(p) + esc(p.name) + '</span><span class="pv">Zustand unbekannt</span>' +
-        '<div class="g1"><button data-g1="' + p.key + '" data-on="1">An</button><button data-g1="' + p.key + '" data-on="0">Aus</button></div></div>';
-    }
-    var txt = !p.online ? 'nicht erreichbar' : p.on ? 'An' + (p.w != null ? ' · ' + fmtW(p.w) : '') : 'Aus';
-    return '<button class="plug' + (!p.online ? ' offline' : p.on ? ' on' : '') + '" data-k="' + p.key + '"' + (p.online ? '' : ' disabled') + '>' +
-      '<span class="pn">' + lk(p) + esc(p.name) + '</span><span class="pv">' + txt + '</span></button>';
+    var head = '';
+    if (showHeads && p.room !== lastRoom) { lastRoom = p.room; head = '<div class="proom">' + esc(p.room) + '</div>'; }
+    return head + plugTile(p, lk);
   }).join('') || '<div class="card empty">Keine Steckdosen ausgewählt.</div>';
+}
+function plugTile(p, lk) {
+  if (p.gen1) {
+    return '<div class="plug"><span class="pn">' + lk(p) + esc(p.name) + '</span><span class="pv">Zustand unbekannt</span>' +
+      '<div class="g1"><button data-g1="' + p.key + '" data-on="1">An</button><button data-g1="' + p.key + '" data-on="0">Aus</button></div></div>';
+  }
+  var txt = !p.online ? 'nicht erreichbar' : p.on ? 'An' + (p.w != null ? ' · ' + fmtW(p.w) : '') : 'Aus';
+  return '<button class="plug' + (!p.online ? ' offline' : p.on ? ' on' : '') + '" data-k="' + p.key + '"' + (p.online ? '' : ' disabled') + '>' +
+    '<span class="pn">' + lk(p) + esc(p.name) + '</span><span class="pv">' + txt + '</span></button>';
 }
 function findPlug(k) { return plugEntries().filter(function (p) { return p.key === k; })[0]; }
 function confirmLocked(p, on) { return !cfg.locked[p.key] || confirm('„' + p.name + '“ wirklich ' + (on ? 'einschalten' : 'ausschalten') + '?'); }
