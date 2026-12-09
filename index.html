@@ -826,7 +826,7 @@ function scanShelly(onProgress) {
 }
 
 /* ---------- Spotify ---------- */
-var SCOPES = 'user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read playlist-read-private playlist-read-collaborative user-read-recently-played';
+var SCOPES = 'user-read-private user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read playlist-read-private playlist-read-collaborative user-read-recently-played';
 var TOKEN_URL = 'https://accounts.spotify.com/api/token';
 var sp = { state: null, at: 0, msgUntil: 0, busy: false };
 function redirectUri() { return location.origin + location.pathname; }
@@ -1124,7 +1124,7 @@ function mLoad() {
     var q = mus.q.trim();
     if (!q) { done('<div class="hint">Suchbegriff eingeben.</div>'); return; }
     out.innerHTML = '<div class="hint">Suche …</div>';
-    spApi('GET', '/search?' + new URLSearchParams({ q: q, type: 'track,artist,album,playlist', limit: '10', market: 'from_token' })).then(function (r) {
+    spApi('GET', '/search?' + new URLSearchParams({ q: q, type: 'track,artist,album,playlist', limit: '10' })).then(function (r) {
       r = r || {};
       var tr = ((r.tracks || {}).items || []).filter(Boolean), ar = ((r.artists || {}).items || []).filter(Boolean),
         al = ((r.albums || {}).items || []).filter(Boolean), pl = ((r.playlists || {}).items || []).filter(Boolean);
