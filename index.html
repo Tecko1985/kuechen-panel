@@ -80,7 +80,10 @@ h2{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:0}
 .panel.wide{width:980px}
 .mtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .mtabs .chip.act{background:var(--ink);color:#fff}
-.msearch{font-size:19px!important;padding:14px 16px!important;margin-bottom:14px}
+.mform{display:flex;gap:10px;margin-bottom:14px}
+.mform .btn{flex:none;padding:0 22px}
+.msearch{font-size:19px!important;padding:14px 16px!important;flex:1}
+input[type=search]{width:100%;background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:12px;font:inherit;-webkit-user-select:text;user-select:text;-webkit-appearance:none;appearance:none}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
 .mtile{display:block;min-width:0}
 .mtile .im,.mrow .im{background:#e3e0d9 center/cover no-repeat;border-radius:14px}
@@ -1084,13 +1087,22 @@ function openMusic(tab) {
   var p = $('#music .panel');
   p.innerHTML = '<div class="panel-head"><h2 class="ph">Musik</h2><button class="btn" data-close>Fertig</button></div>' +
     '<div class="mtabs">' + MTABS.map(function (t) { return '<button class="chip' + (t[0] === mus.tab ? ' act' : '') + '" data-mtab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
-    (mus.tab === 'search' ? '<input type="text" class="msearch" id="mq" placeholder="Song, Künstler, Album, Playlist …" enterkeyhint="search" autocomplete="off" value="' + esc(mus.q) + '">' : '') +
+    (mus.tab === 'search' ? '<form class="mform" id="mform" action="#"><input type="search" class="msearch" id="mq" placeholder="Song, Künstler, Album, Playlist …" enterkeyhint="search" autocomplete="off" value="' + esc(mus.q) + '"><button class="btn pri" type="submit">Suchen</button></form>' : '') +
     '<div id="mres"></div>';
   $('#music').hidden = false;
   if (mus.tab === 'search') {
     var inp = $('#mq');
-    inp.oninput = function () { mus.q = inp.value; clearTimeout(mus.timer); mus.timer = setTimeout(mLoad, 450); };
-    inp.onkeydown = function (e) { if (e.key === 'Enter') { clearTimeout(mus.timer); inp.blur(); mLoad(); } };
+    // Tablet-Tastaturen melden Eingaben unterschiedlich: auf alle Ereignisse hören und nur bei echter Änderung suchen
+    var typed = function () {
+      if (inp.value === mus.q) return;
+      mus.q = inp.value; clearTimeout(mus.timer);
+      if (mus.q.trim()) $('#mres').innerHTML = '<div class="hint">Suche …</div>';
+      mus.timer = setTimeout(mLoad, 500);
+    };
+    ['input', 'keyup', 'change', 'compositionend'].forEach(function (ev) { inp.addEventListener(ev, typed); });
+    clearInterval(mus.watch);
+    mus.watch = setInterval(function () { if (!document.body.contains(inp) || $('#music').hidden) clearInterval(mus.watch); else typed(); }, 700);
+    $('#mform').onsubmit = function (e) { e.preventDefault(); mus.q = inp.value; clearTimeout(mus.timer); inp.blur(); mLoad(); };
     if (!mus.q) setTimeout(function () { inp.focus(); }, 50);
   }
   mLoad();
@@ -1099,7 +1111,8 @@ function mLoad() {
   var out = $('#mres'), my = ++mus.seq, tab = mus.tab;
   if (!out) return;
   function done(html) { if (my === mus.seq && $('#mres')) $('#mres').innerHTML = html; }
-  function fail(e) { done(/scope/i.test(e.message) ? '<div class="card empty">Spotify verlangt eine neue Anmeldung für diese Funktion.<br><button class="btn pri" data-relogin>Bei Spotify neu anmelden</button></div>' : '<div class="hint">' + esc(e.message) + '</div>'); }
+  function fail(e) { if (e && e.name === 'AbortError') e = new Error('Spotify antwortet nicht. Bitte nochmal versuchen.');
+    done(/scope/i.test(e.message) ? '<div class="card empty">Spotify verlangt eine neue Anmeldung für diese Funktion.<br><button class="btn pri" data-relogin>Bei Spotify neu anmelden</button></div>' : '<div class="hint">' + esc(e.message) + '</div>'); }
   if (tab !== 'search' && !spHasLib()) {
     done('<div class="card empty">Für deine Bibliothek braucht das Panel eine zusätzliche Freigabe von Spotify.<br><button class="btn pri" data-relogin>Bei Spotify neu anmelden</button></div>');
     return;
