@@ -932,7 +932,8 @@ function spApi(method, path, body) {
         var msg = (j && j.error && (j.error.message || j.error)) || ('Fehler ' + r.status);
         if (/premium/i.test(msg)) msg = 'Dafür braucht es Spotify Premium.';
         if (/no active device/i.test(msg)) msg = 'Kein aktives Spotify-Gerät.';
-        throw new Error(msg);
+        var err = new Error(msg); err.status = r.status; err.raw = (j && j.error && (j.error.message || j.error)) || txt.slice(0, 160);
+        throw err;
       }
       return j;
     });
@@ -1112,7 +1113,9 @@ function mLoad() {
   if (!out) return;
   function done(html) { if (my === mus.seq && $('#mres')) $('#mres').innerHTML = html; }
   function fail(e) { if (e && e.name === 'AbortError') e = new Error('Spotify antwortet nicht. Bitte nochmal versuchen.');
-    done(/scope/i.test(e.message) ? '<div class="card empty">Spotify verlangt eine neue Anmeldung für diese Funktion.<br><button class="btn pri" data-relogin>Bei Spotify neu anmelden</button></div>' : '<div class="hint">' + esc(e.message) + '</div>'); }
+    var detail = '<div class="hint" style="margin-top:10px">Spotify meldet: „' + esc(e.raw || e.message) + '“' + (e.status ? ' (Code ' + e.status + ')' : '') + '</div>';
+    done('<div class="card empty">' + (/scope|permission|forbidden/i.test(String(e.raw || e.message)) ? 'Spotify erlaubt diese Funktion gerade nicht.' : 'Das hat nicht geklappt.') + detail +
+      '<div class="row" style="justify-content:center"><button class="btn" data-retry>Nochmal versuchen</button><button class="btn pri" data-relogin>Bei Spotify neu anmelden</button></div></div>'); }
   if (tab !== 'search' && !spHasLib()) {
     done('<div class="card empty">Für deine Bibliothek braucht das Panel eine zusätzliche Freigabe von Spotify.<br><button class="btn pri" data-relogin>Bei Spotify neu anmelden</button></div>');
     return;
@@ -1176,6 +1179,7 @@ $('#music').addEventListener('click', function (e) {
   var t = e.target.closest('[data-mtab]');
   if (t) { mus.tab = t.getAttribute('data-mtab'); openMusic(); return; }
   if (e.target.closest('[data-relogin]')) { spLogin(); return; }
+  if (e.target.closest('[data-retry]')) { mLoad(); return; }
   var c = e.target.closest('[data-ctx]');
   if (c) { $('#music').hidden = true; spPlayBody({ context_uri: c.getAttribute('data-ctx') }); return; }
   var r = e.target.closest('[data-list]');
