@@ -34,8 +34,14 @@ header{display:flex;align-items:center;gap:20px;padding:18px 24px 6px}
 .status:empty{display:none}
 .gear{width:54px;height:54px;border-radius:18px;background:var(--card);box-shadow:var(--sh);display:flex;align-items:center;justify-content:center;color:var(--mut);flex:none;margin-left:auto}
 .status:not(:empty)+.gear{margin-left:0}
+.wx{margin-left:auto;display:flex;align-items:center;gap:12px}
+.wx:not([hidden])~.status,.wx:not([hidden])~.gear{margin-left:0}
+.wx svg{width:44px;height:44px;color:var(--mut);flex:none}
+.wx b{font-size:36px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.wx span{display:flex;flex-direction:column;font-size:15px;font-weight:700;line-height:1.25;white-space:nowrap}
+.wx small{color:var(--mut);font-size:13.5px;font-weight:600}
 
-main{display:grid;grid-template-columns:minmax(290px,320px) minmax(0,1fr) minmax(0,1.15fr);gap:22px;padding:14px 24px 28px;align-items:start}
+main{display:grid;grid-template-columns:minmax(260px,270px) minmax(0,.85fr) minmax(0,1.45fr);gap:22px;padding:14px 24px 28px;align-items:start}
 @media (max-width:1050px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.music{grid-column:1/-1}}
 @media (max-width:660px){.egs{margin:0 16px 20px}main{grid-template-columns:minmax(0,1fr);padding:10px 16px 24px}header{flex-wrap:wrap;padding:14px 16px 4px}.clock{font-size:52px}}
 .sh{display:flex;align-items:center;gap:12px;margin:0 4px 12px;min-height:40px}
@@ -133,20 +139,28 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .more{width:48px;height:48px;border-radius:15px;background:rgba(255,255,255,.75);box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);display:flex;align-items:center;justify-content:center;flex:none;color:#4d5158}
 .more:active{background:#fff}
 .unreach{opacity:.5}
+.scn{margin-top:18px}
+.scn h3{margin:0 4px 10px;font-size:15px;font-weight:800;color:var(--mut)}
+.scn .chips{gap:10px}
+.scn .chip{display:flex;flex-direction:column;align-items:flex-start;border-radius:16px;padding:10px 16px;line-height:1.2}
+.scn .chip small{color:var(--mut);font-size:12.5px;font-weight:600}
+.scn .chip:active small{color:inherit}
 .lamp{margin-bottom:10px}
 .lamp .sw{padding:12px 4px 4px}
 
 /* Steckdosen */
-.plugs{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px}
-.plug{background:var(--card);border-radius:18px;padding:11px 12px 11px 14px;min-height:66px;display:flex;align-items:center;gap:10px;text-align:left;box-shadow:var(--sh);position:relative;width:100%}
+.plugs{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
+.plug{background:var(--card);border-radius:18px;padding:10px 10px 10px 12px;min-height:66px;display:flex;align-items:center;gap:10px;text-align:left;box-shadow:var(--sh);position:relative;width:100%}
 .plug .tx{display:flex;flex-direction:column;gap:2px}
-.plug .pn{font-weight:700;font-size:16px;line-height:1.2;display:flex;gap:5px;align-items:flex-start;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
+.plug .pn{font-weight:700;font-size:15px;letter-spacing:-.015em;line-height:1.2;display:flex;gap:5px;align-items:flex-start;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
 .plug .pv{color:var(--mut);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
-.tg{width:42px;height:26px;border-radius:13px;background:#d9d6cf;flex:none;position:relative;transition:background .2s}
-.tg::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
-.plug.on{background:var(--onbg);box-shadow:inset 0 0 0 2px rgba(31,157,85,.35)}
+.tg{width:38px;height:24px;border-radius:12px;background:#d9d6cf;flex:none;position:relative;transition:background .2s}
+.tg::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.plug.on{box-shadow:inset 0 0 0 2px rgba(31,157,85,.3)}
+.plug.hot{background:var(--onbg);box-shadow:inset 0 0 0 2px rgba(31,157,85,.55)}
+.plug.hot .pv{font-weight:800}
 .plug.on .tg{background:var(--on)}
-.plug.on .tg::after{transform:translateX(16px)}
+.plug.on .tg::after{transform:translateX(14px)}
 .plug.on .pv{color:var(--ondk)}
 .plug.offline{opacity:.45;box-shadow:none;background:rgba(255,255,255,.5)}
 .plug.gen{flex-wrap:wrap}
@@ -164,14 +178,15 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .eg::-webkit-scrollbar{display:none}
 .eg div{background:var(--soft);border-radius:12px;padding:6px 6px 7px 8px;min-width:0;line-height:1.25}
 .eg div.all{background:var(--ink);color:#fff}
-.eg span{display:block;font-size:13px;font-weight:700;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.eg u em{font-style:normal;font-size:11px;letter-spacing:-.02em;font-weight:800;color:var(--ondk)}
-.eg u em::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:3px;vertical-align:1px}
-.eg div.all u em{color:#7be0a4}
-.eg div.all span,.eg div.all small{color:rgba(255,255,255,.7)}
-.eg b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.eg u{display:flex;justify-content:space-between;align-items:baseline;gap:4px;text-decoration:none;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:1px}
-.eg div.all u{color:#fff}
+.eg span{display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:13px;font-weight:700;color:var(--mut);white-space:nowrap}
+.eg span i{font-style:normal;overflow:hidden;text-overflow:ellipsis}
+.eg div.zero{opacity:.45}
+.eg em{font-style:normal;font-size:11px;letter-spacing:-.02em;font-weight:800;color:var(--ondk);flex:none}
+.eg em::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:3px;vertical-align:1px}
+.eg div.all em{color:#7be0a4}
+.eg div.all span,.eg div.all small,.eg div.all u{color:rgba(255,255,255,.75)}
+.eg b{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:1px}
+.eg u{text-decoration:none;font-size:13px;font-weight:700;color:var(--mut)}
 .egs h3 .base{margin-left:auto}
 .egs h3,.egs h3 small{white-space:nowrap}
 .egs h3 small{overflow:hidden;text-overflow:ellipsis}
@@ -201,19 +216,40 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .field{margin:12px 0}
 .field label{display:block;color:var(--mut);font-size:14px;font-weight:600;margin-bottom:5px}
-input[type=text],select,textarea{width:100%;background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;-webkit-user-select:text;user-select:text}
+input[type=text],input[type=number],select,textarea{width:100%;background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;-webkit-user-select:text;user-select:text}
 select{width:auto;flex:1}
 textarea{min-height:120px;font-size:13px;font-family:ui-monospace,Consolas,monospace}
 .code{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:14px;-webkit-user-select:all;user-select:all;word-break:break-all}
 .checks{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:8px}
 .chk{display:flex;gap:8px;align-items:center;min-height:36px}
 .plugset{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px 10px;align-items:center}
-.plugset select{width:130px;flex:none;padding:10px 8px}
+.plugset select{width:150px;flex:none;padding:10px 6px;font-size:14px}
 .egedit{display:grid;grid-template-columns:1fr auto;gap:8px;margin:8px 0}
 .plugset .lkc{display:flex;align-items:center;gap:4px;color:var(--mut)}
 input[type=checkbox]{width:22px;height:22px;accent-color:#1f9d55}
 
 /* Querformat-Tablet: alles auf einen Bildschirm, nur die Spalten scrollen einzeln */
+/* Nachtmodus */
+body.night{--bg:#121315;--card:#1c1e21;--soft:#25282c;--line:#33363b;--ink:#e9e7e2;--mut:#8d9198;--onbg:#16301f;--ondk:#5fcf8f;--sh:none;--bad:#e06a6a}
+body.night .clock{color:#c9c6bf}
+body.night .status{background:#3a1f1f}
+body.night .music::after{background:linear-gradient(rgba(18,19,21,.35),rgba(18,19,21,.8))}
+body.night .mbg{opacity:.3}
+body.night .artist,body.night .times,body.night .vol{color:#a3a7ad}
+body.night .ctl.big{color:#121315}
+body.night .ctl:active{background:rgba(255,255,255,.1)}
+body.night .device,body.night .spbtns .btn,body.night .more{background:rgba(255,255,255,.08);color:var(--ink)}
+body.night .progress{background:rgba(255,255,255,.14)}
+body.night .tg{background:#3a3d42}
+body.night .fd.on .sub{color:#c9ccd1}
+body.night .fd.on .ic{box-shadow:0 0 0 4px rgba(0,0,0,.35),0 2px 16px rgba(var(--cr),.7)}
+body.night .eg div.all{background:#2b2e33;color:var(--ink)}
+body.night input[type=text],body.night input[type=number],body.night select,body.night textarea,body.night input[type=search],body.night .code{background:#25282c;color:var(--ink);border-color:#33363b}
+body.night input[type=range]{--c:#e9e7e2}
+body.night .overlay{background:rgba(0,0,0,.55)}
+body.night .plug.offline{background:rgba(255,255,255,.03)}
+body.night .batwarn{opacity:.85}
+
 @media (min-width:1051px) and (min-height:600px){
 html,body{height:100%;overflow:hidden}
 body{display:flex;flex-direction:column}
@@ -238,6 +274,7 @@ main>section.plugsec{display:flex;flex-direction:column;overflow:hidden;padding-
     <div class="clock" id="clock">--:--</div>
     <div class="date" id="date"></div>
   </div>
+  <div class="wx" id="wx" hidden></div>
   <div class="status" id="status"></div>
   <button class="gear" id="gear" aria-label="Einstellungen"></button>
 </header>
@@ -265,6 +302,7 @@ main>section.plugsec{display:flex;flex-direction:column;overflow:hidden;padding-
   <section>
     <div class="sh"><h2>Licht</h2><span class="sum" id="lightSum"></span><button class="mini" id="allOff" disabled>Alle aus</button></div>
     <div class="rooms" id="rooms"></div>
+    <div class="scn" id="scenes" hidden></div>
   </section>
 
   <section class="plugsec" id="plugsec">
@@ -302,6 +340,8 @@ var DEF = {
     'D4D4DA7C3EF0:0': 'Autodarts', 'B0B21C195D5C:0': 'Autodarts', 'FCB467086E40:0': 'Autodarts', 'E465B86097AC:0': 'Autodarts', 'E465B8B4E710:0': 'Autodarts',
     'B0B21C19F318:0': 'Wäsche', 'E465B8609D54:0': 'Wäsche'
   },
+  weather: { place: '', lat: null, lon: null }, // Ort für das Wetter oben rechts
+  night: { dark: true, dim: true, bri: 15 }, // Nachtmodus in der Nachtruhe (Stunden in bat.from/to)
   spotify: { clientId: '3fa23655fe1340f6bc6fc50198b614bf', refresh: '', access: '', exp: 0, device: '' },
   client: ''
 };
@@ -639,7 +679,28 @@ function renderRooms() {
     setFader(el, any, inf.bri, any ? inf.c : null, sub, inf.reach.length > 0);
   });
   lightSummary(list);
+  renderSceneChips(list);
 }
+// meistgenutzte Szenen der gezeigten Räume; ohne Nutzung die ersten Szenen des ersten Raums
+function renderSceneChips(list) {
+  var box = $('#scenes'), use = cfg.sceneUse || {}, all = [];
+  list.forEach(function (g) { sceneList(g.id).forEach(function (s) { all.push({ id: s.id, name: s.name, room: g.name, g: g.id, n: use[s.id] || 0 }); }); });
+  var used = all.filter(function (s) { return s.n > 0; }).sort(function (a, b) { return b.n - a.n; });
+  var pick = (used.length ? used : all.filter(function (s) { return list[0] && s.g === list[0].id; })).slice(0, 6);
+  var h = pick.length ? '<h3>Szenen</h3><div class="chips">' + pick.map(function (s) {
+    return '<button class="chip" data-scene="' + s.id + '" data-sg="' + s.g + '">' + esc(s.name) + (list.length > 1 ? '<small>' + esc(s.room) + '</small>' : '') + '</button>';
+  }).join('') + '</div>' : '';
+  if (box._h !== h) { box._h = h; box.innerHTML = h; }
+  box.hidden = !h;
+}
+function sceneRun(sid, gid) {
+  cfg.sceneUse = cfg.sceneUse || {}; cfg.sceneUse[sid] = (cfg.sceneUse[sid] || 0) + 1; save();
+  var sg = (hue.scenes[sid] && hue.scenes[sid].group) || gid;
+  hueSet('/groups/' + sg + '/action', { scene: sid }).then(function () { setTimeout(huePoll, 600); });
+}
+$('#scenes').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-scene]'); if (b) sceneRun(b.getAttribute('data-scene'), b.getAttribute('data-sg'));
+});
 function lightSummary(list) {
   var on = list.filter(function (g) { return groupInfo(g).on.length; }).length;
   var anyLight = Object.keys(hue.lights).some(function (k) { var st = hue.lights[k].state; return st.on && st.reachable !== false; });
@@ -666,8 +727,7 @@ function openRoom(id) {
 
   $$('[data-scene]', p).forEach(function (b) {
     b.onclick = function () {
-      var sid = b.getAttribute('data-scene'), sg = (hue.scenes[sid] && hue.scenes[sid].group) || id;
-      hueSet('/groups/' + sg + '/action', { scene: sid }).then(function () { setTimeout(huePoll, 600); });
+      sceneRun(b.getAttribute('data-scene'), id);
     };
   });
   $$('.sw', p).forEach(function (box) {
@@ -833,8 +893,9 @@ function renderEnergy() {
   function wNow(list) { var w = 0; list.forEach(function (k) { w += live[k] || 0; }); return w; }
   function cell(name, r, cls, list, extra) {
     var w = wNow(list);
-    return '<div' + (cls ? ' class="' + cls + '"' : '') + '><span>' + esc(name) + '</span><b>' + fmtE(r.a) + '</b>' +
-      '<u>' + fmtMoney(r.a / 1000 * (+(cfg.price || {}).ct || 0) / 100 + (extra || 0)) + (w >= 1 ? '<em title="läuft gerade">' + fmtW(w) + '</em>' : '') + '</u>' +
+    if (!cls && r.a < 5 && w < 1) cls = 'zero';
+    return '<div' + (cls ? ' class="' + cls + '"' : '') + '><span><i>' + esc(name) + '</i>' + (w >= 1 ? '<em title="läuft gerade">' + fmtW(w) + '</em>' : '') + '</span>' +
+      '<b>' + fmtE(r.a) + '<u>' + fmtMoney(r.a / 1000 * (+(cfg.price || {}).ct || 0) / 100 + (extra || 0)) + '</u></b>' +
       (r.pv != null ? '<small>Vorw. ' + (r.part ? '≥ ' : '') + fmtE(r.pv) + '</small>' : '') + '</div>';
   }
   var first = Math.min.apply(null, keys.map(function (k) { return en.p[k].since; }));
@@ -905,8 +966,8 @@ function renderPlugs() {
   renderEnergy();
   $('#plugSum').textContent = !list.length ? '' : onl.length ? onl.length + ' an' + (w >= 1 ? ' · ' + fmtW(w) : '') : 'alle aus';
 }
-function plugCls(p) { return 'plug' + (!p.online ? ' offline' : p.on ? ' on' : ''); }
-function plugText(p) { return !p.online ? 'nicht erreichbar' : p.on ? 'An' + (p.w != null ? ' · ' + fmtW(p.w) : '') : 'Aus'; }
+function plugCls(p) { return 'plug' + (!p.online ? ' offline' : p.on ? ' on' + ((p.w || 0) >= 50 ? ' hot' : '') : ''); }
+function plugText(p) { return !p.online ? 'nicht erreichbar' : p.on ? 'An' + (p.w >= 1 ? ' · ' + fmtW(p.w) : '') : 'Aus'; }
 function plugTile(p, lk) {
   if (p.gen1) {
     return '<div class="plug gen"><span class="tx"><span class="pn">' + lk(p) + esc(p.name) + '</span><span class="pv">Zustand unbekannt</span></span>' +
@@ -1472,14 +1533,23 @@ function openSettings() {
     '<p class="hint">Für die Kosten in der Verbrauchsleiste. Bruttopreise aus dem Stromvertrag.</p>' +
     '<div class="prices"><div class="field"><label>Arbeitspreis (Cent pro kWh)</label><input type="text" inputmode="decimal" id="sPriceCt" value="' + esc(String((cfg.price || {}).ct || '').replace('.', ',')) + '"></div>' +
     '<div class="field"><label>Grundpreis (Euro pro Monat)</label><input type="text" inputmode="decimal" id="sPriceBase" value="' + esc(String((cfg.price || {}).base || '').replace('.', ',')) + '"></div></div>' +
+    '<h3>Wetter</h3>' +
+    '<p class="hint">Ort für die Wetteranzeige oben rechts (Open-Meteo, ohne Anmeldung). Leer lassen = kein Wetter.</p>' +
+    '<div class="row"><input type="text" id="sWxPlace" style="flex:1" placeholder="Ortsname, z. B. Kassel" value="' + esc((cfg.weather || {}).place || '') + '"><button class="btn" id="sWxSet">Übernehmen</button></div>' +
+    '<p class="hint" id="sWxMsg"></p>' +
+    '<h3>Nacht</h3>' +
+    '<p class="hint">In dieser Zeit bleibt die Akku-Warnung still und das Panel wird dunkel. Dimmen klappt nur in Fully mit eingeschalteter JavaScript-Schnittstelle.</p>' +
+    '<div class="batset"><div class="field"><label>Nachtruhe ab (Uhr)</label><input type="number" min="0" max="23" id="sBatFrom" value="' + (cfg.bat.from) + '"></div>' +
+    '<div class="field"><label>Nachtruhe bis (Uhr)</label><input type="number" min="0" max="23" id="sBatTo" value="' + (cfg.bat.to) + '"></div>' +
+    '<div class="field"><label>Helligkeit nachts (%)</label><input type="number" min="1" max="100" id="sNightBri" value="' + (cfg.night.bri) + '"></div></div>' +
+    '<div class="checks"><label class="chk"><input type="checkbox" id="sNightDark"' + (cfg.night.dark !== false ? ' checked' : '') + '>Dunkle Ansicht</label>' +
+    '<label class="chk"><input type="checkbox" id="sNightDim"' + (cfg.night.dim !== false ? ' checked' : '') + '>Bildschirm dimmen</label></div>' +
     '<h3>Tablet-Akku</h3>' +
-    '<p class="hint">Unter der Schwelle erscheint oben ein roter Hinweis, alle 10 Minuten mit Ton – nicht während der Nachtruhe und nicht am Ladekabel. Aktuell: ' + (bat.level === null ? 'Akkustand nicht lesbar' : bat.level + ' %' + (bat.charging ? ', lädt' : '')) + '.</p>' +
-    '<div class="batset"><div class="field"><label>Warnen unter (%)</label><input type="number" min="5" max="95" id="sBatMin" value="' + (cfg.bat.min) + '"></div>' +
-    '<div class="field"><label>Nachtruhe ab (Uhr)</label><input type="number" min="0" max="23" id="sBatFrom" value="' + (cfg.bat.from) + '"></div>' +
-    '<div class="field"><label>Nachtruhe bis (Uhr)</label><input type="number" min="0" max="23" id="sBatTo" value="' + (cfg.bat.to) + '"></div></div>' +
+    '<p class="hint">Unter der Schwelle erscheint oben ein roter Hinweis, alle 10 Minuten mit Ton – nicht in der Nacht und nicht am Ladekabel. Aktuell: ' + (bat.level === null ? 'Akkustand nicht lesbar' : bat.level + ' %' + (bat.charging ? ', lädt' : '')) + '.</p>' +
+    '<div class="batset"><div class="field"><label>Warnen unter (%)</label><input type="number" min="5" max="95" id="sBatMin" value="' + (cfg.bat.min) + '"></div></div>' +
     '<div class="row"><label class="chk"><input type="checkbox" id="sBatSound"' + (cfg.bat.sound !== false ? ' checked' : '') + '>Ton abspielen</label><button class="btn" id="sBatTest">Probealarm</button></div>' +
     '<h3>Verbrauchsgruppen</h3>' +
-    '<p class="hint">Steckdosen einer Gruppe werden unten in der Steckdosen-Spalte zusammengezählt. Namen hier ändern, leerer Name = Gruppe löschen.</p>' +
+    '<p class="hint">Steckdosen einer Gruppe werden unten in der Verbrauchsleiste zusammengezählt. Namen hier ändern, leerer Name = Gruppe löschen.</p>' +
     (cfg.egNames || []).map(function (g, i) { return '<div class="egedit"><input type="text" data-egn="' + i + '" value="' + esc(g) + '"><button class="btn" data-egdel="' + i + '">Löschen</button></div>'; }).join('') +
     '<div class="egedit"><input type="text" id="sEgNew" placeholder="Neue Gruppe, z. B. Küchengeräte"><button class="btn" id="sEgAdd">Anlegen</button></div>' +
     '<div class="row"><button class="btn" id="sScan">Netz nach Shellys durchsuchen</button><span class="hint" id="sScanMsg"></span></div>' +
@@ -1536,9 +1606,27 @@ function openSettings() {
   [['#sBatMin', 'min', 5, 95], ['#sBatFrom', 'from', 0, 23], ['#sBatTo', 'to', 0, 23]].forEach(function (a) {
     $(a[0]).onchange = function (e) {
       var v = parseInt(e.target.value, 10); cfg.bat[a[1]] = isFinite(v) ? Math.min(a[3], Math.max(a[2], v)) : DEF.bat[a[1]];
-      e.target.value = cfg.bat[a[1]]; save(); batCheck();
+      e.target.value = cfg.bat[a[1]]; save(); batCheck(); nightTick();
     };
   });
+  $('#sNightBri').onchange = function (e) {
+    var v = parseInt(e.target.value, 10); cfg.night.bri = isFinite(v) ? Math.min(100, Math.max(1, v)) : 15; e.target.value = cfg.night.bri; save();
+    if (night.on && cfg.night.dim) try { fully.setScreenBrightness(Math.max(1, Math.round(cfg.night.bri * 2.55))); } catch (x) {}
+  };
+  $('#sNightDark').onchange = function (e) { cfg.night.dark = e.target.checked; save(); nightTick(); };
+  $('#sNightDim').onchange = function (e) { cfg.night.dim = e.target.checked; save(); };
+  $('#sWxSet').onclick = function () {
+    var q = $('#sWxPlace').value.trim(), msg = $('#sWxMsg');
+    if (!q) { cfg.weather = { place: '', lat: null, lon: null }; save(); wxLoad(); msg.textContent = 'Wetter ausgeblendet.'; return; }
+    msg.textContent = 'Suche …';
+    fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=de&countryCode=DE&name=' + encodeURIComponent(q))
+      .then(function (r) { return r.json(); }).then(function (j) {
+        var r = j.results && j.results[0];
+        if (!r) { msg.textContent = 'Ort nicht gefunden.'; return; }
+        cfg.weather = { place: q, lat: r.latitude, lon: r.longitude }; save(); wxLoad();
+        msg.textContent = 'Gefunden: ' + r.name + (r.admin1 ? ', ' + r.admin1 : '') + '.';
+      }).catch(function (e) { msg.textContent = 'Fehler: ' + e.message; });
+  };
   $('#sBatSound').onchange = function (e) { cfg.bat.sound = e.target.checked; save(); };
   $('#sBatTest').onclick = function () { batBeep(); toast('So klingt die Akku-Warnung.', 3000); };
   $('#sEgAdd').onclick = function () {
@@ -1568,7 +1656,7 @@ function openSettings() {
   };
   $('#sExport').onclick = function () {
     var t = $('#sJson'); t.hidden = false;
-    t.value = JSON.stringify({ hue: { ip: cfg.hue.ip }, shelly: cfg.shelly, gen1: cfg.gen1, names: cfg.names, hidden: cfg.hidden, locked: cfg.locked, groups: cfg.groups, pins: cfg.pins, egNames: cfg.egNames, egroup: cfg.egroup, price: cfg.price, bat: cfg.bat,
+    t.value = JSON.stringify({ hue: { ip: cfg.hue.ip }, shelly: cfg.shelly, gen1: cfg.gen1, names: cfg.names, hidden: cfg.hidden, locked: cfg.locked, groups: cfg.groups, pins: cfg.pins, egNames: cfg.egNames, egroup: cfg.egroup, price: cfg.price, bat: cfg.bat, weather: cfg.weather, night: cfg.night,
       spotify: { clientId: cfg.spotify.clientId, device: cfg.spotify.device } });
     t.select();
   };
@@ -1577,7 +1665,7 @@ function openSettings() {
     if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.placeholder = 'Exportierten Text hier einfügen und erneut auf „Importieren“ tippen.'; t.focus(); return; }
     try {
       var j = JSON.parse(t.value);
-      ['shelly', 'gen1', 'names', 'hidden', 'locked', 'groups', 'pins', 'egNames', 'egroup', 'price', 'bat'].forEach(function (k) { if (j[k]) cfg[k] = j[k]; });
+      ['shelly', 'gen1', 'names', 'hidden', 'locked', 'groups', 'pins', 'egNames', 'egroup', 'price', 'bat', 'weather', 'night'].forEach(function (k) { if (j[k]) cfg[k] = j[k]; });
       if (j.hue && j.hue.ip) cfg.hue.ip = j.hue.ip;
       if (j.spotify) { if (j.spotify.clientId) cfg.spotify.clientId = j.spotify.clientId; if (j.spotify.device != null) cfg.spotify.device = j.spotify.device; }
       save(); syncDevices(); roomSig = null; renderRooms(); renderPlugs(); openSettings();
@@ -1605,6 +1693,42 @@ spHandleRedirect().then(spPoll);
 setInterval(function () { if (document.hidden) return; if ((sp.state && sp.state.is_playing) || Date.now() - (sp.last || 0) > 15000) spPoll(); }, 3000);
 setInterval(renderProgress, 1000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) { huePoll(); spPoll(); Object.keys(devs).forEach(function (ip) { if (devs[ip].online) devs[ip].refresh(); }); } });
+
+/* ---------- Wetter (Open-Meteo, frei und ohne Schlüssel) ---------- */
+var WXI = {
+  sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>',
+  moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
+  cloud: '<path d="M7 18.5h10.5a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.2A3.4 3.4 0 0 0 7 18.5z"/>',
+  part: '<path d="M8 4.5v1.6M3.5 9H5M4.8 5.8l1.1 1.1M11.2 5.8l-1.1 1.1"/><path d="M5.6 11.4A3 3 0 0 1 10.9 8"/><path d="M8.5 19.5h9a3.5 3.5 0 0 0 .3-7 4.8 4.8 0 0 0-9.2 1A3 3 0 0 0 8.5 19.5z"/>',
+  rain: '<path d="M7 15h10.5a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.2A3.4 3.4 0 0 0 7 15z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/>',
+  snow: '<path d="M7 15h10.5a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.2A3.4 3.4 0 0 0 7 15z"/><path d="M8.5 18.5v.1M12 20v.1M15.5 18.5v.1"/>',
+  storm: '<path d="M7 15h10.5a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.2A3.4 3.4 0 0 0 7 15z"/><path d="M12.5 15l-2 3.5h3l-2 3.5"/>',
+  fog: '<path d="M4 9h16M6 13h12M4 17h16"/>'
+};
+function wxKind(c, day) {
+  if (c === 0) return [day ? 'sun' : 'moon', 'Klar'];
+  if (c <= 2) return [day ? 'part' : 'cloud', 'Heiter bis wolkig'];
+  if (c === 3) return ['cloud', 'Bewölkt'];
+  if (c === 45 || c === 48) return ['fog', 'Nebel'];
+  if (c >= 95) return ['storm', 'Gewitter'];
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return ['snow', 'Schnee'];
+  if (c >= 51 && c <= 57) return ['rain', 'Niesel'];
+  return ['rain', 'Regen'];
+}
+function wxLoad() {
+  var w = cfg.weather || {}, box = $('#wx');
+  if (w.lat == null || w.lon == null) { box.hidden = true; return; }
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=' + w.lat + '&longitude=' + w.lon +
+    '&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1', { cache: 'no-store' })
+    .then(function (r) { return r.json(); }).then(function (j) {
+      var c = j.current, d = j.daily, k = wxKind(c.weather_code, c.is_day), rain = d.precipitation_probability_max && d.precipitation_probability_max[0];
+      box.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + WXI[k[0]] + '</svg>' +
+        '<b>' + Math.round(c.temperature_2m) + '°</b><span>' + k[1] + '<small>' + Math.round(d.temperature_2m_min[0]) + '° / ' + Math.round(d.temperature_2m_max[0]) + '°' +
+        (rain >= 20 ? ' · Regen ' + rain + ' %' : '') + '</small></span>';
+      box.hidden = false;
+    }).catch(function () {});
+}
+wxLoad(); setInterval(wxLoad, 900000);
 
 /* ---------- Akku-Warnung: Fully-Schnittstelle, sonst Battery-API des Browsers ---------- */
 var bat = { level: null, charging: null, snooze: 0, beep: 0 };
@@ -1651,6 +1775,26 @@ function batCheck() {
 }
 $('#batwarn').onclick = function () { bat.snooze = Date.now() + 1800000; this.hidden = true; };
 batCheck(); setInterval(batCheck, 60000);
+
+/* ---------- Nachtmodus ---------- */
+var night = { on: null };
+function nightTick() {
+  var n = !!(cfg.night && batNight()), dark = n && cfg.night.dark !== false;
+  document.body.classList.toggle('night', dark);
+  if (n === night.on) return;
+  night.on = n;
+  try {
+    if (!window.fully || !fully.setScreenBrightness || !cfg.night.dim) return;
+    if (n) {
+      localStorage.setItem(KEY + '.bri', String(fully.getScreenBrightness ? fully.getScreenBrightness() : 180));
+      fully.setScreenBrightness(Math.max(1, Math.round((+cfg.night.bri || 15) * 2.55)));
+    } else {
+      var b = +localStorage.getItem(KEY + '.bri'); if (b > 0) fully.setScreenBrightness(b);
+      localStorage.removeItem(KEY + '.bri');
+    }
+  } catch (e) {}
+}
+nightTick(); setInterval(nightTick, 60000);
 
 /* ---------- Selbst-Update: Fully hält die Seite sonst lange im Cache ---------- */
 if (/[?&]u=\d+/.test(location.search) && !/[?&]code=/.test(location.search)) history.replaceState(null, '', location.pathname);
