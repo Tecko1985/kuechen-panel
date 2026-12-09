@@ -151,6 +151,7 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .proom:first-child{margin-top:0}
 
 /* Overlays */
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);max-width:min(560px,calc(100% - 32px));background:var(--ink);color:#fff;font-weight:700;padding:14px 20px;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.3);z-index:30;text-align:center}
 .overlay{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(30,28,22,.38);display:flex;justify-content:flex-end;z-index:10}
 .panel{width:600px;max-width:100%;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);padding:0 22px 40px;box-shadow:-8px 0 30px rgba(0,0,0,.15)}
 .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;background:var(--bg);padding:18px 0 12px;z-index:2}
@@ -221,6 +222,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#1f9d55}
   </section>
 </main>
 
+<div class="toast" id="toast" hidden></div>
 <div class="overlay" id="sheet" hidden><div class="panel"></div></div>
 <div class="overlay" id="settings" hidden><div class="panel"></div></div>
 <div class="overlay" id="music" hidden><div class="panel wide"></div></div>
@@ -830,17 +832,53 @@ function b64url(buf) {
   var s = ''; new Uint8Array(buf).forEach(function (b) { s += String.fromCharCode(b); });
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+// SHA-256 in reinem JavaScript, falls der Browser crypto.subtle nicht anbietet (manche WebViews)
+function sha256(bytes) {
+  var K = [], H = [], i, j, n = 2, c = 0;
+  function frac(x) { return (x - Math.floor(x)) * 4294967296 | 0; }
+  while (c < 64) { for (j = 2; j * j <= n && n % j; j++); if (j * j > n) { if (c < 8) H[c] = frac(Math.pow(n, 1 / 2)); K[c++] = frac(Math.pow(n, 1 / 3)); } n++; }
+  var l = bytes.length, m = new Uint8Array(((l + 9 + 63) >> 6) << 6);
+  m.set(bytes); m[l] = 0x80;
+  var bits = l * 8, e = m.length;
+  m[e - 4] = bits >>> 24; m[e - 3] = bits >>> 16; m[e - 2] = bits >>> 8; m[e - 1] = bits;
+  m[e - 5] = Math.floor(bits / 4294967296);
+  function r(x, y) { return (x >>> y) | (x << (32 - y)); }
+  for (i = 0; i < e; i += 64) {
+    var w = [], a = H.slice();
+    for (j = 0; j < 64; j++) {
+      if (j < 16) w[j] = m[i + j * 4] << 24 | m[i + j * 4 + 1] << 16 | m[i + j * 4 + 2] << 8 | m[i + j * 4 + 3];
+      else w[j] = (w[j - 16] + (r(w[j - 15], 7) ^ r(w[j - 15], 18) ^ (w[j - 15] >>> 3)) + w[j - 7] + (r(w[j - 2], 17) ^ r(w[j - 2], 19) ^ (w[j - 2] >>> 10))) | 0;
+      var t1 = (a[7] + (r(a[4], 6) ^ r(a[4], 11) ^ r(a[4], 25)) + ((a[4] & a[5]) ^ (~a[4] & a[6])) + K[j] + w[j]) | 0;
+      var t2 = ((r(a[0], 2) ^ r(a[0], 13) ^ r(a[0], 22)) + ((a[0] & a[1]) ^ (a[0] & a[2]) ^ (a[1] & a[2]))) | 0;
+      a = [(t1 + t2) | 0].concat(a.slice(0, 3), [(a[3] + t1) | 0], a.slice(4, 7));
+    }
+    for (j = 0; j < 8; j++) H[j] = (H[j] + a[j]) | 0;
+  }
+  var out = new Uint8Array(32);
+  for (j = 0; j < 8; j++) { out[j * 4] = H[j] >>> 24; out[j * 4 + 1] = H[j] >>> 16; out[j * 4 + 2] = H[j] >>> 8; out[j * 4 + 3] = H[j]; }
+  return out;
+}
+function toast(text, ms) {
+  var t = $('#toast'); t.textContent = text; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, ms || 6000);
+}
 function spLogin() {
-  if (!cfg.spotify.clientId) { alert('Bitte zuerst die Client-ID eintragen.'); return; }
-  if (!(window.crypto && crypto.subtle)) { alert('Die Spotify-Anmeldung geht nur über https:// oder http://127.0.0.1 – nicht über diese Adresse.'); return; }
-  var v = b64url(crypto.getRandomValues(new Uint8Array(48)));
-  crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)).then(function (h) {
-    localStorage.setItem(KEY + '.pkce', v);
-    location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
-      client_id: cfg.spotify.clientId, response_type: 'code', redirect_uri: redirectUri(),
-      code_challenge_method: 'S256', code_challenge: b64url(h), scope: SCOPES
-    });
-  });
+  if (!cfg.spotify.clientId) { toast('Bitte zuerst in den Einstellungen die Client-ID eintragen.'); return; }
+  toast('Öffne die Spotify-Anmeldung …', 15000);
+  try {
+    var v = b64url(crypto.getRandomValues(new Uint8Array(48)));
+    var data = new TextEncoder().encode(v);
+    var hash = (window.crypto && crypto.subtle && window.isSecureContext !== false)
+      ? crypto.subtle.digest('SHA-256', data).catch(function () { return sha256(data); })
+      : Promise.resolve(sha256(data));
+    hash.then(function (h) {
+      localStorage.setItem(KEY + '.pkce', v);
+      location.assign('https://accounts.spotify.com/authorize?' + new URLSearchParams({
+        client_id: cfg.spotify.clientId, response_type: 'code', redirect_uri: redirectUri(),
+        code_challenge_method: 'S256', code_challenge: b64url(h), scope: SCOPES, show_dialog: 'true'
+      }).toString());
+    }).catch(function (e) { toast('Spotify-Anmeldung konnte nicht starten: ' + e.message, 12000); });
+  } catch (e) { toast('Spotify-Anmeldung konnte nicht starten: ' + e.message, 12000); }
 }
 function spStore(j) {
   cfg.spotify.access = j.access_token;
@@ -857,10 +895,10 @@ function spHandleRedirect() {
   var q = new URLSearchParams(location.search), code = q.get('code'), err = q.get('error');
   if (!code && !err) return Promise.resolve();
   history.replaceState(null, '', location.pathname);
-  if (err) { spMsg('Spotify-Anmeldung abgebrochen'); return Promise.resolve(); }
+  if (err) { spMsg('Spotify-Anmeldung abgebrochen'); toast('Spotify-Anmeldung abgebrochen (' + err + ')', 12000); return Promise.resolve(); }
   return spTokenCall({ grant_type: 'authorization_code', code: code, redirect_uri: redirectUri(), client_id: cfg.spotify.clientId, code_verifier: localStorage.getItem(KEY + '.pkce') || '' })
-    .then(function (j) { spStore(j); localStorage.removeItem(KEY + '.pkce'); spMsg('Spotify ist verbunden.', true); })
-    .catch(function (e) { spMsg('Spotify-Anmeldung fehlgeschlagen: ' + e.message); });
+    .then(function (j) { spStore(j); localStorage.removeItem(KEY + '.pkce'); spMsg('Spotify ist verbunden.', true); toast('Spotify ist verbunden.'); })
+    .catch(function (e) { spMsg('Spotify-Anmeldung fehlgeschlagen: ' + e.message); toast('Spotify-Anmeldung fehlgeschlagen: ' + e.message, 15000); });
 }
 var spRefreshing = null;
 function spToken() {
