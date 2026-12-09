@@ -1492,7 +1492,8 @@ function openSettings() {
     '<h3>Sichern &amp; übertragen</h3>' +
     '<p class="hint">Namen und Auswahl als Text kopieren und auf einem anderen Gerät einfügen. Zugangsschlüssel sind nicht enthalten.</p>' +
     '<div class="row"><button class="btn" id="sExport">Exportieren</button><button class="btn" id="sImport">Importieren</button></div>' +
-    '<textarea id="sJson" hidden></textarea>';
+    '<textarea id="sJson" hidden></textarea>' +
+    '<p class="hint">Version ' + updVer() + ' · ' + esc(location.href) + '</p>';
 
   $('#sHueIp').onchange = function (e) { cfg.hue.ip = e.target.value.trim(); save(); huePoll(); };
   $('#sHuePair').onclick = function () {
@@ -1652,6 +1653,7 @@ if (/[?&]u=\d+/.test(location.search) && !/[?&]code=/.test(location.search)) his
 // Vergleich mit dem eigenen, gerade laufenden Skript: steht es so nicht mehr auf dem Server, gibt es eine neue Version
 var upd = { me: (document.currentScript || document.scripts[document.scripts.length - 1]).textContent, touch: 0 };
 document.addEventListener('pointerdown', function () { upd.touch = Date.now(); }, true);
+function updVer() { var t = upd.me.replace(/\r\n/g, '\n'), h = 0; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
 function updCheck() {
   if (location.protocol !== 'https:') return;
   fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) {
