@@ -289,6 +289,14 @@ save();
 /* ---------- Hilfen ---------- */
 function $(s, r) { return (r || document).querySelector(s); }
 function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+function fetchT(url, opt, ms) {
+  opt = opt || {};
+  if (!window.AbortController) return fetch(url, opt);
+  var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, ms || 8000);
+  opt.signal = ac.signal;
+  return fetch(url, opt).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
+}
+function setHtml(el, h) { if (el._h !== h) { el._h = h; el.innerHTML = h; } }
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -452,7 +460,7 @@ function setFader(el, on, bri, rgb, sub, reach) {
 var hue = { lights: {}, groups: {}, scenes: {}, scenesAt: 0, ok: false, busy: false };
 var hueHold = 0;
 function hueReq(path, method, body) {
-  return fetch('http://' + cfg.hue.ip + '/api/' + cfg.hue.key + path, { method: method || 'GET', cache: 'no-store', body: body ? JSON.stringify(body) : undefined })
+  return fetchT('http://' + cfg.hue.ip + '/api/' + cfg.hue.key + path, { method: method || 'GET', cache: 'no-store', body: body ? JSON.stringify(body) : undefined })
     .then(function (r) { return r.json(); })
     .then(function (j) {
       var e = Array.isArray(j) && j.filter(function (x) { return x.error; })[0];
@@ -476,7 +484,7 @@ function huePoll() {
       if (Date.now() < hueHold) return;
       hue.lights = r[0]; hue.groups = r[1]; hue.ok = true; setStatus('hue');
     })
-    .catch(function (e) { hue.ok = false; setStatus('hue', 'Hue nicht erreichbar'); })
+    .catch(function (e) { hue.ok = false; setStatus('hue', /unauthorized/i.test(e.message) ? 'Hue: Kopplung ungültig, bitte in den Einstellungen neu verbinden' : 'Hue nicht erreichbar'); })
     .then(function () { hue.busy = false; renderRooms(); updateSheet(); });
 }
 function groupShown(g) { var v = cfg.groups[g.id]; return v !== undefined ? v : g.type === 'Room'; }
@@ -530,20 +538,20 @@ function renderRooms() {
   var box = $('#rooms');
   if (!cfg.hue.key) {
     roomSig = null;
-    box.innerHTML = '<div class="card empty">Hue ist noch nicht verbunden.<br><button class="btn" data-open-settings>Einrichten</button></div>';
+    setHtml(box, '<div class="card empty">Hue ist noch nicht verbunden.<br><button class="btn" data-open-settings>Einrichten</button></div>');
     lightSummary([]);
     return;
   }
   var list = hueGroupList().filter(groupShown);
   if (!list.length) {
     roomSig = null;
-    box.innerHTML = '<div class="card empty">' + (hue.ok ? 'Keine Räume ausgewählt.' : 'Verbinde mit der Hue Bridge …') + '</div>';
+    setHtml(box, '<div class="card empty">' + (hue.ok ? 'Keine Räume ausgewählt.' : 'Verbinde mit der Hue Bridge …') + '</div>');
     lightSummary([]);
     return;
   }
   var sig = list.map(function (g) { return g.id + g.name; }).join('|');
   if (sig !== roomSig) {
-    roomSig = sig;
+    roomSig = sig; box._h = null;
     box.innerHTML = list.map(function (g) {
       return '<div class="fd room" data-g="' + g.id + '">' + faderHtml(g.name, '<button class="more" aria-label="Details">' + ICON.more + '</button>') + '</div>';
     }).join('');
@@ -669,7 +677,14 @@ ShellyDev.prototype.call = function (method, params) {
 };
 ShellyDev.prototype.refresh = function () {
   var self = this;
-  return this.call('Shelly.GetStatus').then(function (s) { self.apply(s); self.online = true; renderPlugsSoon(); }).catch(function () {});
+  return this.call('Shelly.GetStatus').then(function (s) { self.apply(s); self.online = true; renderPlugsSoon(); })
+    .catch(function (e) { if (e.message === 'timeout') self.reset(); });
+};
+// Verbindung, die nicht mehr antwortet (z. B. nach WLAN-Schlaf), verwerfen und neu aufbauen
+ShellyDev.prototype.reset = function () {
+  if (this.ws) { this.ws.onclose = null; this.ws.onmessage = null; try { this.ws.close(); } catch (e) {} this.ws = null; }
+  this.online = false; renderPlugsSoon();
+  this.retry = 1500; this.later();
 };
 ShellyDev.prototype.apply = function (s) {
   var self = this;
@@ -693,6 +708,7 @@ function Gen1Dev(ip) { this.ip = ip; this.gen1 = true; this.sw = { 0: {} }; this
 Gen1Dev.prototype.set = function (ch, on) { return fetch('http://' + this.ip + '/relay/' + ch + '?turn=' + (on ? 'on' : 'off'), { mode: 'no-cors' }).catch(function () {}); };
 Gen1Dev.prototype.destroy = function () {};
 Gen1Dev.prototype.refresh = function () {};
+Gen1Dev.prototype.reset = function () {};
 
 function syncDevices() {
   var want = {};
@@ -736,21 +752,34 @@ function renderPlugs() {
   list.sort(function (a, b) { return rank(a.room) - rank(b.room) || a.name.localeCompare(b.name, 'de'); });
   var rooms = {};
   list.forEach(function (p) { rooms[p.room] = 1; });
-  var showHeads = Object.keys(rooms).length > 1, lastRoom = null;
-  $('#plugs').innerHTML = list.map(function (p) {
-    var head = '';
-    if (showHeads && p.room !== lastRoom) { lastRoom = p.room; head = '<div class="proom">' + esc(p.room) + '</div>'; }
-    return head + plugTile(p, lk);
-  }).join('') || '<div class="card empty">Keine Steckdosen ausgewählt.</div>';
+  var showHeads = Object.keys(rooms).length > 1, lastRoom = null, box = $('#plugs');
+  var sig = showHeads + '|' + list.map(function (p) { return [p.key, p.name, p.room, p.gen1, cfg.locked[p.key] ? 1 : 0].join('~'); }).join('|');
+  if (sig !== box._sig) {
+    box._sig = sig;
+    box.innerHTML = list.map(function (p) {
+      var head = '';
+      if (showHeads && p.room !== lastRoom) { lastRoom = p.room; head = '<div class="proom">' + esc(p.room) + '</div>'; }
+      return head + plugTile(p, lk);
+    }).join('') || '<div class="card empty">Keine Steckdosen ausgewählt.</div>';
+  } else {
+    list.forEach(function (p) {
+      if (p.gen1) return;
+      var el = box.querySelector('[data-k="' + p.key + '"]'); if (!el) return;
+      el.className = 'plug' + (!p.online ? ' offline' : p.on ? ' on' : '');
+      el.disabled = !p.online;
+      $('.pv', el).textContent = plugText(p);
+    });
+  }
   var onl = list.filter(function (p) { return p.on && p.online; }), w = onl.reduce(function (a, p) { return a + (p.w || 0); }, 0);
   $('#plugSum').textContent = !list.length ? '' : onl.length ? onl.length + ' an' + (w >= 1 ? ' · ' + fmtW(w) : '') : 'alle aus';
 }
+function plugText(p) { return !p.online ? 'nicht erreichbar' : p.on ? 'An' + (p.w != null ? ' · ' + fmtW(p.w) : '') : 'Aus'; }
 function plugTile(p, lk) {
   if (p.gen1) {
     return '<div class="plug gen"><span class="tx"><span class="pn">' + lk(p) + esc(p.name) + '</span><span class="pv">Zustand unbekannt</span></span>' +
       '<span class="g1"><button data-g1="' + p.key + '" data-on="1">An</button><button data-g1="' + p.key + '" data-on="0">Aus</button></span></div>';
   }
-  var txt = !p.online ? 'nicht erreichbar' : p.on ? 'An' + (p.w != null ? ' · ' + fmtW(p.w) : '') : 'Aus';
+  var txt = plugText(p);
   return '<button class="plug' + (!p.online ? ' offline' : p.on ? ' on' : '') + '" data-k="' + p.key + '"' + (p.online ? '' : ' disabled') + '>' +
     '<span class="tx"><span class="pn">' + lk(p) + esc(p.name) + '</span><span class="pv">' + txt + '</span></span><i class="tg"></i></button>';
 }
@@ -853,7 +882,7 @@ function spApi(method, path, body) {
   return spToken().then(function (t) {
     var h = { Authorization: 'Bearer ' + t };
     if (body) h['Content-Type'] = 'application/json';
-    return fetch('https://api.spotify.com/v1' + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined });
+    return fetchT('https://api.spotify.com/v1' + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined }, 10000);
   }).then(function (r) {
     if (r.status === 401) cfg.spotify.exp = 0;
     return r.text().then(function (txt) {
@@ -870,11 +899,13 @@ function spApi(method, path, body) {
 }
 function spMsg(text, ok) {
   sp.msgUntil = Date.now() + 7000;
+  if (!spReady()) { setStatus('spmsg', ok ? '' : text); setTimeout(function () { setStatus('spmsg'); }, 15000); }
   var d = $('#spDevice'); d.textContent = text; d.classList.toggle('err', !ok);
 }
 function spPoll() {
-  if (!spReady() || sp.busy) { renderSpotify(); return; }
-  sp.busy = true;
+  if (!spReady()) { setStatus('sp'); renderSpotify(); return; }
+  if (sp.busy) return;
+  sp.busy = true; sp.last = Date.now();
   spApi('GET', '/me/player?additional_types=episode')
     .then(function (st) { sp.state = st; sp.at = Date.now(); setStatus('sp'); })
     .catch(function (e) { setStatus('sp', 'Spotify: ' + e.message); })
@@ -918,7 +949,7 @@ function renderSpotify() {
 function renderProgress() {
   var st = sp.state, w = 0, a = '', b = '';
   if (st && st.item && st.item.duration_ms) {
-    var dur = st.item.duration_ms, pos = clamp(st.progress_ms + (st.is_playing ? Date.now() - sp.at : 0), 0, dur);
+    var dur = st.item.duration_ms, pos = clamp((st.progress_ms || 0) + (st.is_playing ? Date.now() - sp.at : 0), 0, dur);
     w = pos / dur * 100; a = fmtT(pos); b = fmtT(dur);
   }
   $('#spProg').style.width = w + '%';
@@ -1223,9 +1254,10 @@ huePoll();
 setInterval(function () { if (!document.hidden) huePoll(); }, 2500);
 setInterval(function () { Object.keys(devs).forEach(function (ip) { if (devs[ip].online) devs[ip].refresh(); }); }, 60000);
 spHandleRedirect().then(spPoll);
-setInterval(function () { if (!document.hidden) spPoll(); }, 3000);
+// läuft Musik: alle 3 s abfragen, sonst alle 15 s (schont das Spotify-Limit)
+setInterval(function () { if (document.hidden) return; if ((sp.state && sp.state.is_playing) || Date.now() - (sp.last || 0) > 15000) spPoll(); }, 3000);
 setInterval(renderProgress, 1000);
-document.addEventListener('visibilitychange', function () { if (!document.hidden) { huePoll(); spPoll(); } });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { huePoll(); spPoll(); Object.keys(devs).forEach(function (ip) { if (devs[ip].online) devs[ip].refresh(); }); } });
 </script>
 </body>
 </html>
